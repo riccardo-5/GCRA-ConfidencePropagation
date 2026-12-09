@@ -1,0 +1,31 @@
+name: Reliability regression tests
+
+on:
+  push:
+    branches: [main, "fix/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-and-sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy PyYAML
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Compile Python sources
+        working-directory: GCRA
+        run: python -m compileall -q .
+      - name: Reliability regression tests
+        working-directory: GCRA
+        run: python -m unittest -v test_reliability_fixes
+      - name: Existing pipeline sanity tests
+        working-directory: GCRA
+        run: python test_pipeline_sanity.py
