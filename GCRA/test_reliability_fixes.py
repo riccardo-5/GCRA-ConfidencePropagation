@@ -3,6 +3,9 @@
 Run from the GCRA directory with: python -m unittest test_reliability_fixes
 """
 import unittest
+import numpy as np
+
+from utils.confidence_transfer import propagate_near_to_far_confidence
 
 try:
     import torch
@@ -55,6 +58,24 @@ class ConfidenceWeightedDiceTests(unittest.TestCase):
         self.assertTrue(torch.isfinite(loss))
         self.assertIsNotNone(logits.grad)
         self.assertTrue(torch.isfinite(logits.grad).all())
+
+
+
+class DynamicAlignmentGuardTests(unittest.TestCase):
+    def test_dynamic_icp_flag_fails_explicitly_instead_of_running_centroid_shift(self):
+        coords_src = np.tile(np.array([[10.0, 0.0, 0.0]], dtype=np.float32), (12, 1))
+        coords_tgt = np.tile(np.array([[30.0, 0.0, 0.0]], dtype=np.float32), (12, 1))
+        probs_src = np.tile(np.array([[0.95, 0.05 / 6] * 1], dtype=np.float32), (12, 1))
+        probs_tgt = np.tile(np.array([[0.35, 0.65 / 6] * 1], dtype=np.float32), (12, 1))
+        with self.assertRaises(NotImplementedError):
+            propagate_near_to_far_confidence(
+                coords_tm_s=coords_src,
+                probs_tm_s=probs_src,
+                coords_t=coords_tgt,
+                probs_t=probs_tgt,
+                T_t_from_tm_s=np.eye(4, dtype=np.float32),
+                handle_dynamic_icp=True,
+            )
 
 
 if __name__ == "__main__":
