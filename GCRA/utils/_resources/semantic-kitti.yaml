@@ -1,0 +1,83 @@
+name: "semantic-kitti"
+labels:
+  0: "unlabeled"
+  1: "outlier"
+  10: "car"
+  11: "bicycle"
+  13: "bus"
+  15: "motorcycle"
+  16: "on-rails"
+  18: "truck"
+  20: "other-vehicle"
+  30: "person"
+  31: "bicyclist"
+  32: "motorcyclist"
+  40: "road"
+  44: "parking"
+  48: "sidewalk"
+  49: "other-ground"
+  50: "building"
+  51: "fence"
+  52: "other-structure"
+  60: "lane-marking"
+  70: "vegetation"
+  71: "trunk"
+  72: "terrain"
+  80: "pole"
+  81: "traffic-sign"
+  99: "other-object"
+  252: "moving-car"
+  253: "moving-bicyclist"
+  254: "moving-person"
+  255: "moving-motorcyclist"
+  256: "moving-on-rails"
+  257: "moving-bus"
+  258: "moving-truck"
+  259: "moving-other-vehicle"
+
+# 7 classes: vehicle, pedestrian, road, sidewalk, terrain, manmade, vegetation
+learning_map:
+  0: -1     # "unlabeled"
+  1: -1     # "outlier"
+  10: 0     # "car" -> vehicle
+  11: 0     # "bicycle" -> vehicle
+  13: 0     # "bus" -> vehicle
+  15: 0     # "motorcycle" -> vehicle
+  16: 0     # "on-rails" -> vehicle
+  18: 0     # "truck" -> vehicle
+  20: 0     # "other-vehicle" -> vehicle
+  30: 1     # "person" -> pedestrian
+  31: 1     # "bicyclist" -> pedestrian
+  32: 1     # "motorcyclist" -> pedestrian
+  40: 2     # "road" -> road
+  44: 2     # "parking" -> road
+  48: 3     # "sidewalk" -> sidewalk
+  49: 4     # "other-ground" -> terrain
+  50: 5     # "building" -> manmade
+  51: 5     # "fence" -> manmade
+  52: 5     # "other-structure" -> manmade
+  60: 2     # "lane-marking" -> road
+  70: 6     # "vegetation" -> vegetation
+  71: 6     # "trunk" -> vegetation
+  72: 4     # "terrain" -> terrain
+  80: 5     # "pole" -> manmade
+  81: 5     # "traffic-sign" -> manmade
+  99: 5     # "other-object" -> manmade
+  252: 0    # "moving-car" -> vehicle
+  253: 1    # "moving-bicyclist" -> pedestrian
+  254: 1    # "moving-person" -> pedestrian
+  255: 1    # "moving-motorcyclist" -> pedestrian
+  256: 0    # "moving-on-rails" -> vehicle
+  257: 0    # "moving-bus" -> vehicle
+  258: 0    # "moving-truck" -> vehicle
+  259: 0    # "moving-other-vehicle" -> vehicle
+
+learning_map_inv:
+  -1: 0
+  0: 10
+  1: 30
+  2: 40
+  3: 48
+  4: 72
+  5: 50
+  6: 70

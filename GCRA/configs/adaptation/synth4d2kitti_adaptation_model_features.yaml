@@ -1,0 +1,94 @@
+model:
+  name: 'MinkUNet18'
+  in_feat_size: 1
+  out_classes: 7
+  drop_prob: 0.5
+
+dataset:
+  version: 'full'
+  name: 'SemanticKITTI'
+  dataset_path: 'data/SemanticKITTI/data/sequences'
+  split_path: null
+  target_path: ''
+  voxel_size: 0.05
+  num_pts: 50000
+  ignore_label: -1
+  validate_target: false
+  augment_data: false
+  max_time_window: 5
+  oracle_pts: 0
+  mapping_path: '_resources/semantic-kitti.yaml'
+
+temporal_tta:
+  enabled: true
+  frame_step_s: 15             # Delta temporale (t - s) in numero di frame (o dinamico in metri)
+  min_ego_distance: 10.0       # Distanza minima percorsa (in metri) se si usa campionamento dinamico
+  r_near: 20.0                 # Raggio massimo (m) a t-s per considerare un punto "vicino/denso"
+  r_far: 25.0                  # Raggio minimo (m) a t per considerare un punto "lontano/sparso"
+  conf_thresh_high: 0.85       # Soglia di confidenza minima a t-s per essere sorgente di trasferimento
+  conf_thresh_low: 0.70        # Soglia sotto la quale un punto a t accetta il trasferimento (anche se < r_far)
+  knn_k: 5                     # Numero di vicini cercati in P_{t-s -> t}
+  max_nn_dist: 0.30            # Distanza 3D massima (m) per validare il match geometrico (filtra oggetti in rapido movimento)
+  fusion_alpha: 0.80           # Peso assegnato alla probabilità trasferita da t-s rispetto a quella a t
+  tta_num_views: 4             # Numero di viste aumentate per il TTA su ciascuno scan
+  handle_dynamic_icp: false    # Opzionale: abilita allineamento locale dei cluster per veicoli in movimento
+  tau_pseudo: 0.60             # Soglia di confidenza minima per assegnare una pseudo-label valida
+
+pipeline:
+  epochs: 1
+  gpu: 0
+  precision: 32
+  loss: 'SoftDICELoss'
+  ssl_loss: 'CosineSimilarity'
+  eps: 0.25
+  ssl_beta: 0.5
+  segmentation_beta: 1.0
+  seed: 1234
+  save_dir: 'experiments/GCRA/synth4d2kitti'
+  source_model: '../pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt'
+  student_model: null
+  topk_matches: -1
+  random_time_window: false
+  freeze_list: null
+  topk_pseudo: null
+  th_pseudo: 0.
+  delayed_freeze_list: null
+  delayed_freeze_frames: null
+  is_double: true
+  is_pseudo: true
+  use_mcmc: true
+  sub_epoch: 1
+  num_mc_iterations: 5
+  top_class: 0
+  propagate: false
+  top_p: 0.01
+  propagation_size: 10
+  metric: 'mcmc_cbst'
+  use_matches: false
+  propagation_method: 'model_features'
+
+  dataloader:
+    stream_batch_size: 1
+    adaptation_batch_size: 1
+    num_workers: 10
+
+  optimizer:
+    name: 'Adam'
+    lr: 0.0005
+    scheduler: false
+
+  scheduler:
+    scheduler_name: 'ExponentialLR'
+
+  trainer:
+    save_checkpoint_every: 200
+    clear_cache_int: 1
+    num_sanity_val_steps: 0
+
+
+  wandb:
+    run_name: 'fog_weather'
+    project_name: 'GCRA'
+    entity_name: 'name'
+    offline: true
+
