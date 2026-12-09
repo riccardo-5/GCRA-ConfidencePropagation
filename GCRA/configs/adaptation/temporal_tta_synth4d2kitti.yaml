@@ -31,7 +31,7 @@ temporal_tta:
   max_nn_dist: 0.30            # Distanza 3D massima (m) per validare il match geometrico (filtra oggetti in rapido movimento)
   fusion_alpha: 0.80           # Peso assegnato alla probabilità trasferita da t-s rispetto a quella a t
   tta_num_views: 4             # Numero di viste aumentate per il TTA su ciascuno scan
-  handle_dynamic_icp: false    # Opzionale: abilita allineamento locale dei cluster per veicoli in movimento
+  handle_dynamic_icp: false    # Non supportato: il vecchio codice era solo una traslazione del centroide
   tau_pseudo: 0.60             # Soglia di confidenza minima per assegnare una pseudo-label valida
 
 pipeline:
@@ -45,7 +45,7 @@ pipeline:
   segmentation_beta: 1.0
   seed: 1234
   save_dir: 'experiments/GCRA/temporal_tta_synth4d2kitti'
-  source_model: '../pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt'
+  source_model: 'pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt'
   student_model: null
   ema_decay: 0.999
 
