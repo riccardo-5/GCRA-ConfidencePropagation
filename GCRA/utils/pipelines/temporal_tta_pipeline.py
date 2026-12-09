@@ -130,8 +130,16 @@ class TemporalTTAPipeline(BaseModule):
                 f"Checkpoint/model mismatch: loaded {loaded}/{total} tensors ({coverage:.1%}); "
                 f"missing={student_keys.missing_keys[:10]}, unexpected={student_keys.unexpected_keys[:10]}"
             )
-        print(f"[TemporalTTAPipeline] Loaded {coverage:.1%} of Student weights; "
-              f"Teacher missing={len(teacher_keys.missing_keys)}, unexpected={len(teacher_keys.unexpected_keys)}")
+        teacher_total = len(self.teacher.state_dict())
+        teacher_loaded = teacher_total - len(teacher_keys.missing_keys)
+        teacher_coverage = teacher_loaded / max(teacher_total, 1)
+        if teacher_coverage < 0.90 or teacher_keys.unexpected_keys:
+            raise RuntimeError(
+                f"Teacher checkpoint mismatch: loaded {teacher_loaded}/{teacher_total} tensors "
+                f"({teacher_coverage:.1%}); missing={teacher_keys.missing_keys[:10]}, "
+                f"unexpected={teacher_keys.unexpected_keys[:10]}"
+            )
+        print(f"[TemporalTTAPipeline] Loaded Student={coverage:.1%}, Teacher={teacher_coverage:.1%}")
 
     @torch.no_grad()
     def update_teacher_ema(self):
