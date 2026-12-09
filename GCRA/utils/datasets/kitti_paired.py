@@ -170,6 +170,7 @@ class SemanticKITTIPairedDataset(Dataset):
         # Calibration and poses per sequence
         self.calibrations = {}
         self.poses = {}
+        self.metadata_valid = {}
         self.samples = []  # List of tuples: (seq, t_frame_idx)
 
         self._load_metadata()
@@ -183,17 +184,21 @@ class SemanticKITTIPairedDataset(Dataset):
             calib_file = os.path.join(seq_dir, 'calib.txt')
             poses_file = os.path.join(seq_dir, 'poses.txt')
 
-            if os.path.isfile(calib_file):
+            calibration_valid = os.path.isfile(calib_file)
+            if calibration_valid:
                 calib = self.parse_calibration(calib_file)
+                calibration_valid = 'Tr' in calib
             else:
                 calib = {'Tr': np.eye(4, dtype=np.float32)}
             self.calibrations[seq] = calib
 
-            if os.path.isfile(poses_file):
+            poses_valid = os.path.isfile(poses_file) and calibration_valid
+            if poses_valid:
                 poses = self.parse_poses(poses_file, calib)
             else:
                 poses = None
             self.poses[seq] = poses
+            self.metadata_valid[seq] = bool(calibration_valid and poses is not None and len(poses) > 0)
 
             velo_dir = os.path.join(seq_dir, 'velodyne')
             if os.path.isdir(velo_dir):
@@ -226,8 +231,6 @@ class SemanticKITTIPairedDataset(Dataset):
                     elif len(values) == 16:
                         mat = np.array(values, dtype=np.float32).reshape(4, 4)
                     calib[key] = mat
-        if 'Tr' not in calib:
-            calib['Tr'] = np.eye(4, dtype=np.float32)
         return calib
 
     @staticmethod
@@ -256,8 +259,11 @@ class SemanticKITTIPairedDataset(Dataset):
         Finds the corresponding past frame index (t - s) in the same sequence.
         Supports both fixed frame_step_s and distance-based sampling (min_ego_distance).
         """
+        # The first frame has no temporal predecessor; never pair it with itself.
+        if t_idx <= 0:
+            return None
         poses = self.poses.get(seq)
-        
+
         # Distance-based ego-motion sampling if poses are available and min_ego_distance > 0
         if self.min_ego_distance > 0.0 and poses is not None and len(poses) > t_idx:
             curr_pos = poses[t_idx][:3, 3]
@@ -270,11 +276,11 @@ class SemanticKITTIPairedDataset(Dataset):
                 dist = np.linalg.norm(curr_pos - past_pos)
                 if dist >= self.min_ego_distance:
                     return k
-            # Fall back to fixed step if distance threshold not reached
-            return max(0, t_idx - self.frame_step_s)
+            # Fall back only to a genuinely earlier frame.
+            return t_idx - self.frame_step_s if t_idx - self.frame_step_s >= 0 else None
 
-        # Default step-based delta
-        return max(0, t_idx - self.frame_step_s)
+        # Default step-based delta; None means no valid temporal context.
+        return t_idx - self.frame_step_s if t_idx - self.frame_step_s >= 0 else None
 
     def load_point_cloud(self, pcd_path):
         if not os.path.isfile(pcd_path):
@@ -306,6 +312,13 @@ class SemanticKITTIPairedDataset(Dataset):
     def __getitem__(self, idx):
         seq, frame_t = self.samples[idx]
         frame_tm_s = self.find_past_frame_idx(seq, frame_t)
+        temporal_pair_valid = (
+            frame_tm_s is not None and self.metadata_valid.get(seq, False)
+            and self.poses.get(seq) is not None
+            and frame_t < len(self.poses[seq]) and frame_tm_s < len(self.poses[seq])
+        )
+        if not temporal_pair_valid:
+            frame_tm_s = frame_t
 
         seq_dir = os.path.join(self.dataset_path, seq)
         pcd_path_t = os.path.join(seq_dir, 'velodyne', f"{frame_t:06d}.bin")
@@ -330,9 +343,11 @@ class SemanticKITTIPairedDataset(Dataset):
             # T_{t <- t-s} = (T_{world <- velo}^(t))^(-1) * T_{world <- velo}^(t-s)
             rel_pose = np.linalg.inv(pose_t) @ pose_tm_s
         else:
+            # Missing poses must not be interpreted as a valid identity motion.
             pose_t = np.eye(4, dtype=np.float32)
             pose_tm_s = np.eye(4, dtype=np.float32)
             rel_pose = np.eye(4, dtype=np.float32)
+            temporal_pair_valid = False
 
         # Optional rigid augmentation on frame t (keeping rel_pose aligned)
         if self.augment_data:
@@ -396,4 +411,5 @@ class SemanticKITTIPairedDataset(Dataset):
             "seq_id": seq,
             "frame_t": frame_t,
             "frame_tm_s": frame_tm_s,
+            "temporal_pair_valid": temporal_pair_valid,
         }
