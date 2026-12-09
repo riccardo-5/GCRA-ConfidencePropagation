@@ -170,6 +170,7 @@ class SemanticKITTIPairedDataset(Dataset):
         # Calibration and poses per sequence
         self.calibrations = {}
         self.poses = {}
+        self.metadata_valid = {}
         self.samples = []  # List of tuples: (seq, t_frame_idx)
 
         self._load_metadata()
@@ -183,17 +184,21 @@ class SemanticKITTIPairedDataset(Dataset):
             calib_file = os.path.join(seq_dir, 'calib.txt')
             poses_file = os.path.join(seq_dir, 'poses.txt')
 
-            if os.path.isfile(calib_file):
+            calibration_valid = os.path.isfile(calib_file)
+            if calibration_valid:
                 calib = self.parse_calibration(calib_file)
+                calibration_valid = 'Tr' in calib
             else:
                 calib = {'Tr': np.eye(4, dtype=np.float32)}
             self.calibrations[seq] = calib
 
-            if os.path.isfile(poses_file):
+            poses_valid = os.path.isfile(poses_file) and calibration_valid
+            if poses_valid:
                 poses = self.parse_poses(poses_file, calib)
             else:
                 poses = None
             self.poses[seq] = poses
+            self.metadata_valid[seq] = bool(calibration_valid and poses is not None and len(poses) > 0)
 
             velo_dir = os.path.join(seq_dir, 'velodyne')
             if os.path.isdir(velo_dir):
@@ -226,8 +231,6 @@ class SemanticKITTIPairedDataset(Dataset):
                     elif len(values) == 16:
                         mat = np.array(values, dtype=np.float32).reshape(4, 4)
                     calib[key] = mat
-        if 'Tr' not in calib:
-            calib['Tr'] = np.eye(4, dtype=np.float32)
         return calib
 
     @staticmethod
@@ -309,7 +312,11 @@ class SemanticKITTIPairedDataset(Dataset):
     def __getitem__(self, idx):
         seq, frame_t = self.samples[idx]
         frame_tm_s = self.find_past_frame_idx(seq, frame_t)
-        temporal_pair_valid = frame_tm_s is not None
+        temporal_pair_valid = (
+            frame_tm_s is not None and self.metadata_valid.get(seq, False)
+            and self.poses.get(seq) is not None
+            and frame_t < len(self.poses[seq]) and frame_tm_s < len(self.poses[seq])
+        )
         if not temporal_pair_valid:
             frame_tm_s = frame_t
 
