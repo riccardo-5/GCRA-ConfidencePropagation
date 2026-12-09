@@ -45,7 +45,7 @@ pipeline:
   segmentation_beta: 1.0
   seed: 1234
   save_dir: 'experiments/GCRA/temporal_tta_synth4d2kitti'
-  source_model: 'pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt'
+  source_model: '../pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt'
   student_model: null
   ema_decay: 0.999
 
@@ -57,9 +57,6 @@ pipeline:
     name: 'Adam'
     lr: 0.0001
     scheduler: false
-
-  scheduler:
-    scheduler_name: 'ExponentialLR'
 
   trainer:
     save_checkpoint_every: 200
