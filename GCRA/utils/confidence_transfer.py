@@ -256,6 +256,10 @@ def propagate_near_to_far_confidence(
     # Step 4 (Optional): Dynamic ICP / Centroid Alignment for Moving Objects
     # -------------------------------------------------------------
     if handle_dynamic_icp:
+        raise NotImplementedError(
+            "handle_dynamic_icp used to perform centroid translation, not ICP. "
+            "Disable it until per-instance rigid alignment is implemented."
+        )
         # Align vehicle foreground class (class 0 in GCRA) if detected
         if is_torch:
             veh_src = torch.argmax(probs_src, dim=1) == 0
