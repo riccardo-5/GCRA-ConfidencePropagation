@@ -186,19 +186,19 @@ class TemporalTTAPipeline(BaseModule):
                 if temporal_valid:
                     transfer_res = propagate_near_to_far_confidence(
                         coords_tm_s=coords_tm_s,
-                    probs_tm_s=probs_tm_s,
-                    coords_t=coords_t,
-                    probs_t=probs_t,
-                    T_t_from_tm_s=rel_pose,
-                    r_near=self.tta_cfg.get('r_near', 20.0),
-                    r_far=self.tta_cfg.get('r_far', 25.0),
-                    conf_thresh_high=self.tta_cfg.get('conf_thresh_high', 0.85),
-                    conf_thresh_low=self.tta_cfg.get('conf_thresh_low', 0.70),
-                    knn_k=self.tta_cfg.get('knn_k', 5),
-                    max_nn_dist=self.tta_cfg.get('max_nn_dist', 0.30),
-                    fusion_alpha=self.tta_cfg.get('fusion_alpha', 0.80),
-                    handle_dynamic_icp=self.tta_cfg.get('handle_dynamic_icp', False),
-                    tau_pseudo=self.tta_cfg.get('tau_pseudo', 0.60),
+                        probs_tm_s=probs_tm_s,
+                        coords_t=coords_t,
+                        probs_t=probs_t,
+                        T_t_from_tm_s=rel_pose,
+                        r_near=self.tta_cfg.get('r_near', 20.0),
+                        r_far=self.tta_cfg.get('r_far', 25.0),
+                        conf_thresh_high=self.tta_cfg.get('conf_thresh_high', 0.85),
+                        conf_thresh_low=self.tta_cfg.get('conf_thresh_low', 0.70),
+                        knn_k=self.tta_cfg.get('knn_k', 5),
+                        max_nn_dist=self.tta_cfg.get('max_nn_dist', 0.30),
+                        fusion_alpha=self.tta_cfg.get('fusion_alpha', 0.80),
+                        handle_dynamic_icp=self.tta_cfg.get('handle_dynamic_icp', False),
+                        tau_pseudo=self.tta_cfg.get('tau_pseudo', 0.60),
                         ignore_label=self.ignore_label
                     )
                 else:
