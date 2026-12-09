@@ -1,5 +1,6 @@
 import os
 import argparse
+from pathlib import Path
 from contextlib import nullcontext
 import yaml
 import numpy as np
@@ -56,57 +57,60 @@ def parse_args():
     return parser.parse_args()
 
 
+def _resolve_path(path, config_path):
+    """Resolve relative paths against the config directory, then the working directory."""
+    if not path:
+        return None
+    candidate = Path(path).expanduser()
+    if candidate.is_absolute():
+        return str(candidate)
+    config_candidate = (Path(config_path).resolve().parent / candidate).resolve()
+    if config_candidate.exists():
+        return str(config_candidate)
+    return str(candidate.resolve())
+
+
 def load_model(config, checkpoint_path, device, voxel_size=0.05):
+    if torch is None:
+        raise RuntimeError("PyTorch is required for pseudo-label generation.")
+    if ME is None or models is None:
+        raise RuntimeError(
+            "MinkowskiEngine and the GCRA models package are required. "
+            "Refusing to generate pseudo-labels with a geometric fallback."
+        )
+    if not checkpoint_path:
+        raise ValueError("A pretrained checkpoint is required (--checkpoint or pipeline.source_model).")
+    if not os.path.isfile(checkpoint_path):
+        raise FileNotFoundError(f"Pretrained checkpoint not found: {checkpoint_path}")
+
     model_cfg = config.get('model', {})
     model_name = model_cfg.get('name', 'MinkUNet18')
     in_channels = model_cfg.get('in_feat_size', 1)
     out_channels = model_cfg.get('out_classes', 7)
+    if not hasattr(models, model_name):
+        raise ValueError(f"Unknown model '{model_name}' in configuration.")
+    model_cls = getattr(models, model_name)
+    model = model_cls(in_channels=in_channels, out_channels=out_channels)
 
-    if models is not None and ME is not None:
-        model_cls = getattr(models, model_name, models.MinkUNet18)
-        model = model_cls(in_channels=in_channels, out_channels=out_channels)
-        if checkpoint_path and os.path.isfile(checkpoint_path):
-            print(f"[Generator] Loading weights from {checkpoint_path}")
-            try:
-                ckpt = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
-            except TypeError:
-                ckpt = torch.load(checkpoint_path, map_location='cpu')
-            state = ckpt.get('state_dict', ckpt)
-            cleaned = clean_checkpoint_state_dict(state, prefer_prefix='teacher.')
-            model.load_state_dict(cleaned, strict=False)
-    else:
-        print("[Generator] Note: MinkowskiEngine not installed on this system. Using lightweight geometric model.")
-        class FallbackModel(torch.nn.Module if torch else object):
-            def __init__(self, out_classes=7, vox_size=0.05):
-                if torch:
-                    super().__init__()
-                self.out_classes = out_classes
-                self.voxel_size = vox_size
-            def forward(self, vox_coords, vox_feats=None):
-                # Convert integer voxel indices back to meters before height thresholding
-                z_idx = vox_coords[:, 2].float() if (torch and isinstance(vox_coords, torch.Tensor)) else vox_coords[:, 2]
-                z = z_idx * self.voxel_size
-                V = vox_coords.shape[0]
-                if torch and isinstance(vox_coords, torch.Tensor):
-                    logits = torch.zeros(V, self.out_classes, device=vox_coords.device)
-                    logits[z < -1.2, 2] = 4.0  # road
-                    logits[(z >= -1.2) & (z < 0.5), 0] = 3.5  # vehicle
-                    logits[z >= 0.5, 6] = 3.0  # vegetation
-                    return logits
-                else:
-                    logits = np.zeros((V, self.out_classes), dtype=np.float32)
-                    logits[z < -1.2, 2] = 4.0
-                    logits[(z >= -1.2) & (z < 0.5), 0] = 3.5
-                    logits[z >= 0.5, 6] = 3.0
-                    return logits
-            def __call__(self, *args, **kwargs):
-                return self.forward(*args, **kwargs)
-            def eval(self):
-                pass
-        model = FallbackModel(out_classes=out_channels, vox_size=voxel_size)
-
-    if torch is not None and device is not None:
-        model = model.to(device)
+    print(f"[Generator] Loading weights from {checkpoint_path}")
+    try:
+        ckpt = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
+    except TypeError:
+        ckpt = torch.load(checkpoint_path, map_location='cpu')
+    state = ckpt.get('state_dict', ckpt) if isinstance(ckpt, dict) else ckpt
+    cleaned = clean_checkpoint_state_dict(state, prefer_prefix='teacher.')
+    incompatible = model.load_state_dict(cleaned, strict=False)
+    total = len(model.state_dict())
+    loaded = total - len(incompatible.missing_keys)
+    coverage = loaded / max(total, 1)
+    if coverage < 0.90 or incompatible.unexpected_keys:
+        raise RuntimeError(
+            "Checkpoint/model mismatch: loaded {}/{} parameter tensors ({:.1%}); "
+            "missing={}, unexpected={}. Check architecture and checkpoint branch."
+            .format(loaded, total, coverage,
+                    incompatible.missing_keys[:10], incompatible.unexpected_keys[:10])
+        )
+    model = model.to(device)
     model.eval()
     return model
 
