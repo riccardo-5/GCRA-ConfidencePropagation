@@ -120,15 +120,17 @@ def main():
 
     # 1. Load config
     config = {}
-    if os.path.isfile(args.config):
-        with open(args.config, 'r') as f:
-            config = yaml.safe_load(f)
+    if not os.path.isfile(args.config):
+        raise FileNotFoundError(f"Configuration file not found: {args.config}")
+    with open(args.config, 'r') as f:
+        config = yaml.safe_load(f) or {}
 
     tta_cfg = config.get('temporal_tta', {})
     pipeline_cfg = config.get('pipeline', {})
 
     dataset_cfg = config.get('dataset', {})
     checkpoint = args.checkpoint if args.checkpoint is not None else pipeline_cfg.get('source_model')
+    checkpoint = _resolve_path(checkpoint, args.config)
     dataset_path = args.dataset_path if args.dataset_path is not None else dataset_cfg.get('dataset_path', 'data/SemanticKITTI/data/sequences')
     voxel_size = args.voxel_size if args.voxel_size is not None else dataset_cfg.get('voxel_size', 0.05)
     num_views = args.tta_views if args.tta_views is not None else tta_cfg.get('tta_num_views', 4)
@@ -218,19 +220,19 @@ def main():
                 if sample.get('temporal_pair_valid', False):
                     transfer_res = propagate_near_to_far_confidence(
                         coords_tm_s=coords_tm_s,
-                    probs_tm_s=probs_tm_s,
-                    coords_t=coords_t,
-                    probs_t=probs_t,
-                    T_t_from_tm_s=rel_pose,
-                    r_near=tta_cfg.get('r_near', 20.0),
-                    r_far=tta_cfg.get('r_far', 25.0),
-                    conf_thresh_high=tta_cfg.get('conf_thresh_high', 0.85),
-                    conf_thresh_low=tta_cfg.get('conf_thresh_low', 0.70),
-                    knn_k=tta_cfg.get('knn_k', 5),
-                    max_nn_dist=tta_cfg.get('max_nn_dist', 0.30),
-                    fusion_alpha=tta_cfg.get('fusion_alpha', 0.80),
-                    handle_dynamic_icp=tta_cfg.get('handle_dynamic_icp', False),
-                    tau_pseudo=tta_cfg.get('tau_pseudo', 0.60),
+                        probs_tm_s=probs_tm_s,
+                        coords_t=coords_t,
+                        probs_t=probs_t,
+                        T_t_from_tm_s=rel_pose,
+                        r_near=tta_cfg.get('r_near', 20.0),
+                        r_far=tta_cfg.get('r_far', 25.0),
+                        conf_thresh_high=tta_cfg.get('conf_thresh_high', 0.85),
+                        conf_thresh_low=tta_cfg.get('conf_thresh_low', 0.70),
+                        knn_k=tta_cfg.get('knn_k', 5),
+                        max_nn_dist=tta_cfg.get('max_nn_dist', 0.30),
+                        fusion_alpha=tta_cfg.get('fusion_alpha', 0.80),
+                        handle_dynamic_icp=tta_cfg.get('handle_dynamic_icp', False),
+                        tau_pseudo=tta_cfg.get('tau_pseudo', 0.60),
                         ignore_label=config.get('dataset', {}).get('ignore_label', -1)
                     )
                 else:
