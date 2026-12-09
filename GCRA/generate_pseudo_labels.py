@@ -215,8 +215,9 @@ def main():
                 probs_t, conf_t = tta_wrapper(coords_t, feats_t)
 
                 # 2. Spatio-temporal near-to-far confidence transfer
-                transfer_res = propagate_near_to_far_confidence(
-                    coords_tm_s=coords_tm_s,
+                if sample.get('temporal_pair_valid', False):
+                    transfer_res = propagate_near_to_far_confidence(
+                        coords_tm_s=coords_tm_s,
                     probs_tm_s=probs_tm_s,
                     coords_t=coords_t,
                     probs_t=probs_t,
@@ -230,8 +231,18 @@ def main():
                     fusion_alpha=tta_cfg.get('fusion_alpha', 0.80),
                     handle_dynamic_icp=tta_cfg.get('handle_dynamic_icp', False),
                     tau_pseudo=tta_cfg.get('tau_pseudo', 0.60),
-                    ignore_label=config.get('dataset', {}).get('ignore_label', -1)
-                )
+                        ignore_label=config.get('dataset', {}).get('ignore_label', -1)
+                    )
+                else:
+                    conf_t, pred_t = torch.max(probs_t, dim=1) if torch is not None and isinstance(probs_t, torch.Tensor) else (np.max(probs_t, axis=1), np.argmax(probs_t, axis=1))
+                    if torch is not None and isinstance(probs_t, torch.Tensor):
+                        labels_t = pred_t.clone()
+                        labels_t[conf_t < tta_cfg.get('tau_pseudo', 0.60)] = config.get('dataset', {}).get('ignore_label', -1)
+                        transfer_res = {'pseudo_labels': labels_t, 'confidence': conf_t, 'num_transferred': 0}
+                    else:
+                        labels_t = pred_t.copy()
+                        labels_t[conf_t < tta_cfg.get('tau_pseudo', 0.60)] = config.get('dataset', {}).get('ignore_label', -1)
+                        transfer_res = {'pseudo_labels': labels_t, 'confidence': conf_t, 'num_transferred': 0}
 
             pseudo_labels = transfer_res['pseudo_labels']
             conf = transfer_res['confidence']
