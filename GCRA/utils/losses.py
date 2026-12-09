@@ -192,7 +192,12 @@ class SoftDICELoss(nn.Module):
             else:
                 union = (output.sum(dim=0) + target_soft.sum(dim=0)) + 1e-12
         if self.use_tmask:
-            tmask = (target_onehot.sum(dim=0) > 0).int()
+            # Classes represented only by zero-confidence points must not affect
+            # the macro average: they contribute neither supervision nor penalty.
+            if use_confidence_weights:
+                tmask = ((weights * target_onehot.to(dtype=weights.dtype)).sum(dim=0) > 0).to(dtype=torch.int)
+            else:
+                tmask = (target_onehot.sum(dim=0) > 0).int()
         else:
             tmask = torch.ones(target_onehot.shape[1], dtype=torch.int, device=input_device)
 
