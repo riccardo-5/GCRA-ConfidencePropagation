@@ -52,5 +52,11 @@
     "sha256": "cd6ed198ef77898bb3025145570d981cc7a0d2bda792e9a70822fcd274b18248",
     "md5": "1afd3d6203308995b731a20563ea8303",
     "size": "28033228"
+  },
+  {
+    "relative_path": "cuda_nvtx/linux-x86_64/cuda_nvtx-linux-x86_64-11.7.91-archive.tar.xz",
+    "sha256": "a7741ed4911a0f1d17ab8da20f4e7fdc01fdd3d911b3592fa874cede9f82fd64",
+    "md5": "3120a53ef3be9e9074d62c5692a30d24",
+    "size": 48152
   }
 ]
