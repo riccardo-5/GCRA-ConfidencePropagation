@@ -92,17 +92,24 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
             file=work/Path(name).name
             download('https://developer.download.nvidia.com/compute/cuda/redist/'+name,file,obj['sha256'])
             run('tar','-xf',file,'--strip-components=1','-C',cuda)
-        if not (cuda/'include/nvtx3/nvToolsExt.h').exists() or not (cuda/'include/nvToolsExt.h').exists():
-            obj=next(x for x in json.loads((scripts/'cuda117.json').read_text()) if x['relative_path'].startswith('cuda_nvtx/'))
-            file=work/Path(obj['relative_path']).name
-            download('https://developer.download.nvidia.com/compute/cuda/redist/'+obj['relative_path'],file,obj['sha256'])
-            run('tar','-xf',file,'--strip-components=1','-C',cuda)
         if not (cuda/'lib64').exists():
             (cuda/'lib64').symlink_to('lib')
         run(cuda/'bin/nvcc','--version')
-        if not (cuda/'include/nvtx3/nvToolsExt.h').exists() or not (cuda/'include/nvToolsExt.h').exists():
-            raise RuntimeError('CUDA NVTX headers missing')
         (cuda/'.ready').touch()
+    # Older bootstrap revisions marked CUDA ready before installing NVTX and
+    # sometimes wrote a placeholder header. Repair that cached state as well.
+    nvtx3=cuda/'include/nvtx3/nvToolsExt.h'
+    legacy_nvtx=cuda/'include/nvToolsExt.h'
+    if (not nvtx3.exists() or not legacy_nvtx.exists()
+            or nvtx3.read_bytes().startswith(b'#include <nvToolsExt.h>')):
+        obj=next(x for x in json.loads((scripts/'cuda117.json').read_text())
+                 if x['relative_path'].startswith('cuda_nvtx/'))
+        file=work/Path(obj['relative_path']).name
+        download('https://developer.download.nvidia.com/compute/cuda/redist/'+obj['relative_path'],file,obj['sha256'])
+        run('tar','-xf',file,'--strip-components=1','-C',cuda)
+    if (not nvtx3.exists() or not legacy_nvtx.exists()
+            or nvtx3.read_bytes().startswith(b'#include <nvToolsExt.h>')):
+        raise RuntimeError('Incomplete CUDA NVTX headers')
     run('apt-get','update','-qq')
     run('apt-get','install','-y','-qq','g++-11','libopenblas-dev','ninja-build')
     wheels=cache/'sm75_torch113_cu117'
