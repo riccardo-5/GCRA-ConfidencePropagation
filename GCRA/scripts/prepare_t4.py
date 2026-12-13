@@ -92,9 +92,16 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
             file=work/Path(name).name
             download('https://developer.download.nvidia.com/compute/cuda/redist/'+name,file,obj['sha256'])
             run('tar','-xf',file,'--strip-components=1','-C',cuda)
+        if not (cuda/'include/nvtx3/nvToolsExt.h').exists() or not (cuda/'include/nvToolsExt.h').exists():
+            obj=next(x for x in json.loads((scripts/'cuda117.json').read_text()) if x['relative_path'].startswith('cuda_nvtx/'))
+            file=work/Path(obj['relative_path']).name
+            download('https://developer.download.nvidia.com/compute/cuda/redist/'+obj['relative_path'],file,obj['sha256'])
+            run('tar','-xf',file,'--strip-components=1','-C',cuda)
         if not (cuda/'lib64').exists():
             (cuda/'lib64').symlink_to('lib')
         run(cuda/'bin/nvcc','--version')
+        if not (cuda/'include/nvtx3/nvToolsExt.h').exists() or not (cuda/'include/nvToolsExt.h').exists():
+            raise RuntimeError('CUDA NVTX headers missing')
         (cuda/'.ready').touch()
     run('apt-get','update','-qq')
     run('apt-get','install','-y','-qq','g++-11','libopenblas-dev','ninja-build')
@@ -107,10 +114,6 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
                  file,'b1879c00d0b0b1d30ba622cce239886a7e3c78ee9da1064cdfe2f64c2ab15f94')
         run('tar','-xf',file)
         src=work/'MinkowskiEngine-0.5.4'
-        nvtx=cuda/'include/nvtx3/nvToolsExt.h'
-        if not nvtx.exists():
-            nvtx.parent.mkdir(parents=True,exist_ok=True)
-            nvtx.write_text('#include <nvToolsExt.h>\n')
         for f in (src/'src').glob('*.cu'):
             f.write_text('#include <limits>\n#include <thrust/execution_policy.h>\n#include <thrust/remove.h>\n'+f.read_text())
         setup=src/'setup.py'
