@@ -1,0 +1,94 @@
+Bootstrap: docker
+From: nvidia/cuda:11.7.1-cudnn8-devel-ubuntu20.04
+
+%labels
+    org.opencontainers.image.title GCRA PyTorch 1.13.1 CUDA 11.7 MinkowskiEngine 0.5.4
+    org.opencontainers.image.description Experimental cluster environment; not a validated GCRA result
+
+%post
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        build-essential ca-certificates curl git libopenblas-dev \
+        libglib2.0-0 libsm6 libxext6 libxrender1
+    rm -rf /var/lib/apt/lists/*
+
+    curl -fsSLo /tmp/miniconda.sh \
+        https://repo.anaconda.com/miniconda/Miniconda3-py310_23.3.1-0-Linux-x86_64.sh
+    bash /tmp/miniconda.sh -b -p /opt/conda
+    rm /tmp/miniconda.sh
+    export PATH=/opt/conda/bin:$PATH
+    conda config --system --set channel_priority strict
+    conda create -y -n gcra python=3.10 pip=23.1.2
+    conda install -y -n gcra -c pytorch -c nvidia \
+        pytorch=1.13.1 torchvision=0.14.1 torchaudio=0.13.1 \
+        pytorch-cuda=11.7 numpy=1.24.4 scipy=1.10.1
+    conda run -n gcra python -m pip install \
+        ninja==1.11.1.1 setuptools==65.5.0 wheel==0.40.0
+
+    export CUDA_HOME=/usr/local/cuda
+    export PATH=/opt/conda/envs/gcra/bin:$CUDA_HOME/bin:$PATH
+    export MAX_JOBS=8
+    export TORCH_CUDA_ARCH_LIST=8.6
+    export OMP_NUM_THREADS=8
+
+    mkdir -p /tmp/me-build
+    curl -fLsS --retry 4 \
+        https://files.pythonhosted.org/packages/source/M/MinkowskiEngine/MinkowskiEngine-0.5.4.tar.gz \
+        -o /tmp/me.tar.gz
+    echo 'b1879c00d0b0b1d30ba622cce239886a7e3c78ee9da1064cdfe2f64c2ab15f94  /tmp/me.tar.gz' | sha256sum -c -
+    tar -xzf /tmp/me.tar.gz -C /tmp/me-build
+    cd /tmp/me-build/MinkowskiEngine-0.5.4
+    python - <<'PY'
+from pathlib import Path
+
+src = Path("src")
+for path in src.glob("*.cu"):
+    text = path.read_text()
+    prefix = "#include <limits>\n#include <thrust/execution_policy.h>\n#include <thrust/remove.h>\n"
+    if not text.startswith(prefix):
+        path.write_text(prefix + text)
+
+for name in ("spmm.cu", "spmm.cuh"):
+    path = src / name
+    text = path.read_text()
+    target = "#include <ATen/cuda/CUDAUtils.h>"
+    if "#include <ATen/core/Tensor.h>\n" + target not in text:
+        if target not in text:
+            raise RuntimeError(f"Expected include not found in {path}")
+        text = text.replace(target, "#include <ATen/core/Tensor.h>\n" + target, 1)
+        path.write_text(text)
+
+path = Path("setup.py")
+text = path.read_text()
+if 'CC_FLAGS += ["-O3"]' not in text or 'NVCC_FLAGS += ["-O3"]' not in text:
+    raise RuntimeError("Unexpected MinkowskiEngine 0.5.4 setup.py optimization flags")
+path.write_text(text.replace('"-O3"', '"-O1"'))
+PY
+    python setup.py bdist_wheel --blas=openblas --force_cuda
+    /opt/conda/envs/gcra/bin/python -m pip install --no-deps dist/MinkowskiEngine-0.5.4-*.whl
+    conda list --explicit -n gcra > /opt/gcra-conda-explicit.txt
+    printf 'MinkowskiEngine 0.5.4; source SHA256 b1879c00d0b0b1d30ba622cce239886a7e3c78ee9da1064cdfe2f64c2ab15f94; CUDA arch sm_86\n' > /opt/gcra-build-manifest.txt
+    cd /
+    rm -rf /tmp/me-build /tmp/me.tar.gz
+    conda clean -afy
+
+%environment
+    export PATH=/opt/conda/envs/gcra/bin:/usr/local/cuda/bin:/opt/conda/bin:$PATH
+    export CUDA_HOME=/usr/local/cuda
+    export PYTHONNOUSERSITE=1
+    export OMP_NUM_THREADS=4
+
+%runscript
+    exec /opt/conda/envs/gcra/bin/python "$@"
+
+%test
+    /opt/conda/envs/gcra/bin/python - <<'PY'
+import torch
+import MinkowskiEngine as ME
+assert torch.__version__.startswith("1.13.1")
+assert torch.version.cuda == "11.7", torch.version.cuda
+assert ME.__version__ == "0.5.4", ME.__version__
+print("CPU-side package check passed:", torch.__version__, torch.version.cuda, ME.__version__)
+PY
