@@ -123,6 +123,13 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
         src=work/'MinkowskiEngine-0.5.4'
         for f in (src/'src').glob('*.cu'):
             f.write_text('#include <limits>\n#include <thrust/execution_policy.h>\n#include <thrust/remove.h>\n'+f.read_text())
+        # PyTorch 1.13 CUDAUtils uses at::Tensor inline. Load its full
+        # definition before CUDAUtils in both SpMM translation paths.
+        for name in ('spmm.cu', 'spmm.cuh'):
+            source=src/'src'/name
+            code=source.read_text()
+            include='#include <ATen/cuda/CUDAUtils.h>'
+            source.write_text(code.replace(include, '#include <ATen/core/Tensor.h>\n'+include, 1))
         setup=src/'setup.py'
         setup.write_text(setup.read_text().replace('"-O3"','"-O1"'))
         run(py,'setup.py','bdist_wheel','--blas=openblas','--force_cuda',cwd=src)
