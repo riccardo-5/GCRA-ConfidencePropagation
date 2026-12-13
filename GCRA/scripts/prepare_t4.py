@@ -1,0 +1,152 @@
+"""Colab T4 preparation in an isolated runtime directory. No driver installation."""
+from pathlib import Path
+import hashlib,json,os,shutil,subprocess,sys,zipfile
+
+scripts=Path(__file__).resolve().parent
+drive=Path('/content/drive/MyDrive/GCRA')
+work=Path('/content/gcra_t4_v1')
+env=work/'env'
+cuda=work/'cuda'
+py=env/'bin/python'
+cache=drive/'gpu_cache_v1'
+data=work/'sequences/08'
+
+
+def run(*cmd,cwd=work):
+    subprocess.run(list(map(str,cmd)),check=True,cwd=cwd)
+
+
+def sha(path):
+    h=hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda:f.read(1<<20),b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def persist(src,dst):
+    temp=dst.with_name(dst.name+'.part')
+    shutil.copyfile(src,temp)
+    if sha(src)!=sha(temp):
+        raise IOError(dst)
+    temp.replace(dst)
+
+
+def download(url,dest,digest):
+    if not dest.exists() or sha(dest)!=digest:
+        print('Downloading',dest.name,flush=True)
+        run('curl','-fLsS','--retry','4',url,'-o',dest)
+        if sha(dest)!=digest:
+            raise ValueError(f'Checksum failed: {dest}')
+
+
+def stage():
+    raw=drive/'verified_dataset/sequences/08'
+    hashes=json.loads((scripts.parent/'reports/kiss08/sha256.json').read_text())
+    for name,digest in hashes.items():
+        dest=data/name
+        if name=='times.txt' and not (raw/name).exists():
+            continue
+        dest.parent.mkdir(parents=True,exist_ok=True)
+        if not dest.exists() or sha(dest)!=digest:
+            shutil.copyfile(raw/name,dest)
+        if sha(dest)!=digest:
+            raise ValueError(name)
+    labels=cache/'labels.zip'
+    download('https://www.semantic-kitti.org/assets/data_odometry_labels.zip',labels,
+             '408ec524636a393bae0288a0b2f48bf5418a1af988e82dee8496f89ddb7e6dda')
+    shutil.copyfile(labels,work/'labels.zip')
+    (data/'labels').mkdir(exist_ok=True)
+    with zipfile.ZipFile(work/'labels.zip') as z:
+        for name in ['poses.txt']+[f'labels/{i:06d}.label' for i in range(200)]:
+            dest=work/'suma.txt' if name=='poses.txt' else data/name
+            dest.write_bytes(z.read('dataset/sequences/08/'+name))
+    print('200 scans verified. SuMa staged separately.',flush=True)
+
+
+def prepare():
+    work.mkdir(exist_ok=True)
+    cache.mkdir(exist_ok=True)
+    run('nvidia-smi','--query-gpu=name,memory.free','--format=csv')
+    for key in ['PYTHONHOME','PYTHONPATH','PYTHONSTARTUP']:
+        os.environ.pop(key,None)
+    os.environ.update(PYTHONNOUSERSITE='1',OMP_NUM_THREADS='2',MAX_JOBS='1',
+        TORCH_CUDA_ARCH_LIST='7.5',CUDA_HOME=str(cuda),CC='gcc-11',CXX='g++-11',
+        PATH=f'{env}/bin:{cuda}/bin:'+os.environ['PATH'],
+        LD_LIBRARY_PATH=f'{cuda}/lib:'+os.environ.get('LD_LIBRARY_PATH',''))
+    if not (env/'.ready').exists():
+        print('Restoring gcra-base',flush=True)
+        env.mkdir(exist_ok=True)
+        run('tar','-xzf',drive/'gcra-base.tar.gz','-C',env)
+        run(py,env/'bin/conda-unpack')
+        (env/'.ready').touch()
+    run(py,'-c',"""import torch
+print(torch.__version__,torch.version.cuda,torch.cuda.get_device_name())
+assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
+""")
+    stage()
+    if not (cuda/'.ready').exists():
+        cuda.mkdir(exist_ok=True)
+        for obj in json.loads((scripts/'cuda117.json').read_text()):
+            name=obj['relative_path']
+            file=work/Path(name).name
+            download('https://developer.download.nvidia.com/compute/cuda/redist/'+name,file,obj['sha256'])
+            run('tar','-xf',file,'--strip-components=1','-C',cuda)
+        if not (cuda/'lib64').exists():
+            (cuda/'lib64').symlink_to('lib')
+        run(cuda/'bin/nvcc','--version')
+        (cuda/'.ready').touch()
+    run('apt-get','update','-qq')
+    run('apt-get','install','-y','-qq','g++-11','libopenblas-dev','ninja-build')
+    wheels=cache/'sm75_torch113_cu117'
+    wheels.mkdir(exist_ok=True)
+    wheel=next(wheels.glob('*.whl'),None)
+    if not wheel:
+        file=work/'me.tar.gz'
+        download('https://files.pythonhosted.org/packages/source/M/MinkowskiEngine/MinkowskiEngine-0.5.4.tar.gz',
+                 file,'b1879c00d0b0b1d30ba622cce239886a7e3c78ee9da1064cdfe2f64c2ab15f94')
+        run('tar','-xf',file)
+        src=work/'MinkowskiEngine-0.5.4'
+        for f in (src/'src').glob('*.cu'):
+            f.write_text('#include <limits>\n#include <thrust/execution_policy.h>\n#include <thrust/remove.h>\n'+f.read_text())
+        setup=src/'setup.py'
+        setup.write_text(setup.read_text().replace('"-O3"','"-O1"'))
+        run(py,'setup.py','bdist_wheel','--blas=openblas','--force_cuda',cwd=src)
+        wheel=next((src/'dist').glob('*.whl'))
+    run(py,'-m','pip','install','--no-deps','--force-reinstall',wheel)
+    run(py,'-c',"""import torch, MinkowskiEngine as M
+x=M.SparseTensor(features=torch.ones(2,1),coordinates=torch.IntTensor([[0,0,0,0],[0,1,1,1]]),device='cuda')
+y=M.MinkowskiConvolution(1,2,kernel_size=3,dimension=3).cuda()(x)
+torch.cuda.synchronize()
+assert y.F.is_cuda and torch.isfinite(y.F).all()
+print('Sparse CUDA convolution OK')
+""")
+    if wheel.parent!=wheels:
+        persist(wheel,wheels/wheel.name)
+    run(py,'-m','unittest','test_reliability_fixes',cwd=scripts.parent)
+    run(py,'test_pipeline_sanity.py',cwd=scripts.parent)
+    run(py,'-m','unittest','test_metrics08',cwd=scripts)
+    original=drive/'epoch=99-step=12499.ckpt'
+    weights=cache/(sha(original)+'-weights-only.ckpt')
+    if not weights.exists():
+        run(py,'-c',"""import torch,sys
+obj=torch.load(sys.argv[1],map_location='cpu')
+state=obj.get('state_dict',obj)
+assert state and all(torch.is_tensor(v) for v in state.values())
+torch.save(dict(state),sys.argv[2])
+""",original,work/'converted.ckpt')
+        persist(work/'converted.ckpt',weights)
+    rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=scripts,text=True).strip()
+    out=drive/'gpu_runs'/rev
+    run(py,'-u',scripts/'gpu08.py',data,work/'suma.txt',weights,out)
+    result=json.loads((out/'results.json').read_text())
+    if not result['complete']:
+        raise RuntimeError('Partial run')
+    for key,row in result['metrics'].items():
+        if key.endswith('/all'):
+            print(key,row['miou'],row['coverage'],row['ece15'])
+    print('Saved',out,flush=True)
+
+
+if __name__=='__main__':
+    prepare()
