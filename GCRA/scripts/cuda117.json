@@ -1,0 +1,62 @@
+[
+  {
+    "relative_path": "cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-11.7.99-archive.tar.xz",
+    "sha256": "4a75e5bd6a0e0e664ec5895ba050cf9d7cda08f41db2b6b4c36fb91cfb9627bc",
+    "md5": "9f0fad0ba21b72ef1813a8705b0e8171",
+    "size": "37045896"
+  },
+  {
+    "relative_path": "cuda_cccl/linux-x86_64/cuda_cccl-linux-x86_64-11.7.91-archive.tar.xz",
+    "sha256": "bf051d7b22581e31fac992c12af1400036d38e6a53e230b08f2aac3fa93d593e",
+    "md5": "ba8caa16f0f0b2a34d65a83b501369eb",
+    "size": "1004116"
+  },
+  {
+    "relative_path": "cuda_cudart/linux-x86_64/cuda_cudart-linux-x86_64-11.7.99-archive.tar.xz",
+    "sha256": "7892409299c6865d0652373cb385add31b0faa2e5421a931ae9fbc103e1472ad",
+    "md5": "31bf77729efe1d1f09ff65faba0f67f8",
+    "size": "854756"
+  },
+  {
+    "relative_path": "libcublas/linux-x86_64/libcublas-linux-x86_64-11.10.3.66-archive.tar.xz",
+    "sha256": "15c117c74bc1401dbc87cc8a9f510155818786c030fc3396f4af6bc425aef6f3",
+    "md5": "b7ef03a0126377d8a1b3fa14b0d9c8c8",
+    "size": "417046836"
+  },
+  {
+    "relative_path": "libcurand/linux-x86_64/libcurand-linux-x86_64-10.2.10.91-archive.tar.xz",
+    "sha256": "283323c93050b3904d58417a6dd4055c156407c2df0c064ae81592e532b69a31",
+    "md5": "26ad932ad9ee5fc4e4b4afd91f95fa29",
+    "size": "82110404"
+  },
+  {
+    "relative_path": "libcusparse/linux-x86_64/libcusparse-linux-x86_64-11.7.4.91-archive.tar.xz",
+    "sha256": "16841f9d4350ca21b6b362d4265983a58e675d64a14f168687b1b68995bec32e",
+    "md5": "a7e7936e601b0645fc086e71e1e6f6f6",
+    "size": "203663528"
+  },
+  {
+    "relative_path": "libcusolver/linux-x86_64/libcusolver-linux-x86_64-11.4.0.1-archive.tar.xz",
+    "sha256": "9f56bfdfeccd63f4cde99bc4a573d5ab45e2339cf6a1b2a0fc7ff83ff9775b3d",
+    "md5": "b9eea1b15fd5ff72286ff31751aa3d9e",
+    "size": "75670492"
+  },
+  {
+    "relative_path": "cuda_cupti/linux-x86_64/cuda_cupti-linux-x86_64-11.7.101-archive.tar.xz",
+    "sha256": "7193f5d9b23e91b5cc34df57f7500f891b8461c1ace2d2489beed38da6d22f23",
+    "md5": "8251f46de255ad61d1fa5df01de6d44f",
+    "size": "16923928"
+  },
+  {
+    "relative_path": "cuda_nvrtc/linux-x86_64/cuda_nvrtc-linux-x86_64-11.7.99-archive.tar.xz",
+    "sha256": "cd6ed198ef77898bb3025145570d981cc7a0d2bda792e9a70822fcd274b18248",
+    "md5": "1afd3d6203308995b731a20563ea8303",
+    "size": "28033228"
+  },
+  {
+    "relative_path": "cuda_nvtx/linux-x86_64/cuda_nvtx-linux-x86_64-11.7.91-archive.tar.xz",
+    "sha256": "a7741ed4911a0f1d17ab8da20f4e7fdc01fdd3d911b3592fa874cede9f82fd64",
+    "md5": "3120a53ef3be9e9074d62c5692a30d24",
+    "size": 48152
+  }
+]

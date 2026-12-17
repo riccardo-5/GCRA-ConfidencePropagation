@@ -85,7 +85,11 @@ class TemporalTTAPipeline(BaseModule):
 
         # 3. Load Pretrained Source Weights (if specified)
         source_model_path = pipeline_cfg.get('source_model')
-        if source_model_path and os.path.isfile(source_model_path):
+        if source_model_path:
+            if not os.path.isfile(source_model_path):
+                raise FileNotFoundError(
+                    f"Configured source checkpoint does not exist: {source_model_path}"
+                )
             self._load_pretrained_weights(source_model_path)
 
         # 4. Initialize test-time augmentation Wrapper
@@ -117,8 +121,25 @@ class TemporalTTAPipeline(BaseModule):
 
         # Load into Student and Teacher
         student_keys = self.student.load_state_dict(student_state, strict=False)
-        self.teacher.load_state_dict(teacher_state, strict=False)
-        print(f"[TemporalTTAPipeline] Loaded state with missing: {len(student_keys.missing_keys)}, unexpected: {len(student_keys.unexpected_keys)}")
+        teacher_keys = self.teacher.load_state_dict(teacher_state, strict=False)
+        total = len(self.student.state_dict())
+        loaded = total - len(student_keys.missing_keys)
+        coverage = loaded / max(total, 1)
+        if coverage < 0.90 or student_keys.unexpected_keys:
+            raise RuntimeError(
+                f"Checkpoint/model mismatch: loaded {loaded}/{total} tensors ({coverage:.1%}); "
+                f"missing={student_keys.missing_keys[:10]}, unexpected={student_keys.unexpected_keys[:10]}"
+            )
+        teacher_total = len(self.teacher.state_dict())
+        teacher_loaded = teacher_total - len(teacher_keys.missing_keys)
+        teacher_coverage = teacher_loaded / max(teacher_total, 1)
+        if teacher_coverage < 0.90 or teacher_keys.unexpected_keys:
+            raise RuntimeError(
+                f"Teacher checkpoint mismatch: loaded {teacher_loaded}/{teacher_total} tensors "
+                f"({teacher_coverage:.1%}); missing={teacher_keys.missing_keys[:10]}, "
+                f"unexpected={teacher_keys.unexpected_keys[:10]}"
+            )
+        print(f"[TemporalTTAPipeline] Loaded Student={coverage:.1%}, Teacher={teacher_coverage:.1%}")
 
     @torch.no_grad()
     def update_teacher_ema(self):
@@ -159,23 +180,36 @@ class TemporalTTAPipeline(BaseModule):
                 probs_t, conf_t = self.tta_wrapper(coords_t, feats_t)
 
                 # Step 2: Near-to-Far Spatio-Temporal Confidence Propagation
-                transfer_res = propagate_near_to_far_confidence(
-                    coords_tm_s=coords_tm_s,
-                    probs_tm_s=probs_tm_s,
-                    coords_t=coords_t,
-                    probs_t=probs_t,
-                    T_t_from_tm_s=rel_pose,
-                    r_near=self.tta_cfg.get('r_near', 20.0),
-                    r_far=self.tta_cfg.get('r_far', 25.0),
-                    conf_thresh_high=self.tta_cfg.get('conf_thresh_high', 0.85),
-                    conf_thresh_low=self.tta_cfg.get('conf_thresh_low', 0.70),
-                    knn_k=self.tta_cfg.get('knn_k', 5),
-                    max_nn_dist=self.tta_cfg.get('max_nn_dist', 0.30),
-                    fusion_alpha=self.tta_cfg.get('fusion_alpha', 0.80),
-                    handle_dynamic_icp=self.tta_cfg.get('handle_dynamic_icp', False),
-                    tau_pseudo=self.tta_cfg.get('tau_pseudo', 0.60),
-                    ignore_label=self.ignore_label
-                )
+                temporal_valid = batch.get('temporal_pair_valid', [True] * batch_size)[b]
+                if torch.is_tensor(temporal_valid):
+                    temporal_valid = bool(temporal_valid.item())
+                if temporal_valid:
+                    transfer_res = propagate_near_to_far_confidence(
+                        coords_tm_s=coords_tm_s,
+                        probs_tm_s=probs_tm_s,
+                        coords_t=coords_t,
+                        probs_t=probs_t,
+                        T_t_from_tm_s=rel_pose,
+                        r_near=self.tta_cfg.get('r_near', 20.0),
+                        r_far=self.tta_cfg.get('r_far', 25.0),
+                        conf_thresh_high=self.tta_cfg.get('conf_thresh_high', 0.85),
+                        conf_thresh_low=self.tta_cfg.get('conf_thresh_low', 0.70),
+                        knn_k=self.tta_cfg.get('knn_k', 5),
+                        max_nn_dist=self.tta_cfg.get('max_nn_dist', 0.30),
+                        fusion_alpha=self.tta_cfg.get('fusion_alpha', 0.80),
+                        handle_dynamic_icp=self.tta_cfg.get('handle_dynamic_icp', False),
+                        tau_pseudo=self.tta_cfg.get('tau_pseudo', 0.60),
+                        ignore_label=self.ignore_label
+                    )
+                else:
+                    conf_t, pred_t = torch.max(probs_t, dim=1)
+                    pred_t = pred_t.clone()
+                    pred_t[conf_t < self.tta_cfg.get('tau_pseudo', 0.60)] = self.ignore_label
+                    transfer_res = {
+                        'pseudo_labels': pred_t,
+                        'confidence': conf_t,
+                        'num_transferred': 0,
+                    }
 
                 pseudo_labels_t = transfer_res['pseudo_labels']  # (M,)
                 refined_conf_t = transfer_res['confidence']      # (M,)
@@ -245,4 +279,11 @@ class TemporalTTAPipeline(BaseModule):
             optimizer = torch.optim.SGD(self.student.parameters(), lr=lr, momentum=momentum, weight_decay=weight_decay)
         else:
             optimizer = torch.optim.Adam(self.student.parameters(), lr=lr)
+        scheduler_cfg = self.config.get('pipeline', {}).get('scheduler', {})
+        opt_scheduler_enabled = opt_cfg.get('scheduler', False)
+        scheduler_name = scheduler_cfg.get('scheduler_name')
+        if opt_scheduler_enabled and scheduler_name == 'ExponentialLR':
+            gamma = scheduler_cfg.get('gamma', 0.99)
+            scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=gamma)
+            return {'optimizer': optimizer, 'lr_scheduler': scheduler}
         return optimizer

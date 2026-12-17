@@ -176,19 +176,28 @@ class SoftDICELoss(nn.Module):
 
         output = F.softmax(output, dim=-1)
         
-        if score is not None and (loss_method_num==2 or loss_method_num==3):
-            intersection = (output * target_soft * score.unsqueeze(1).expand_as(output)).sum(dim=0)
+        use_confidence_weights = score is not None and loss_method_num in (2, 3)
+        if use_confidence_weights:
+            score = score.reshape(-1).to(device=output.device, dtype=output.dtype).clamp_min(0)
+            weights = score.unsqueeze(1)
+            intersection = (weights * output * target_soft).sum(dim=0)
+            if self.powerize:
+                union = (weights * (output.pow(2) + target_soft)).sum(dim=0) + 1e-12
+            else:
+                union = (weights * (output + target_soft)).sum(dim=0) + 1e-12
         else:
             intersection = (output * target_soft).sum(dim=0)
-
-        # intersection = (output * target_soft).sum(dim=0)
-
-        if self.powerize:
-            union = (output.pow(2).sum(dim=0) + target_soft.sum(dim=0)) + 1e-12
-        else:
-            union = (output.sum(dim=0) + target_soft.sum(dim=0)) + 1e-12
+            if self.powerize:
+                union = (output.pow(2).sum(dim=0) + target_soft.sum(dim=0)) + 1e-12
+            else:
+                union = (output.sum(dim=0) + target_soft.sum(dim=0)) + 1e-12
         if self.use_tmask:
-            tmask = (target_onehot.sum(dim=0) > 0).int()
+            # Classes represented only by zero-confidence points must not affect
+            # the macro average: they contribute neither supervision nor penalty.
+            if use_confidence_weights:
+                tmask = ((weights * target_onehot.to(dtype=weights.dtype)).sum(dim=0) > 0).to(dtype=torch.int)
+            else:
+                tmask = (target_onehot.sum(dim=0) > 0).int()
         else:
             tmask = torch.ones(target_onehot.shape[1], dtype=torch.int, device=input_device)
 
