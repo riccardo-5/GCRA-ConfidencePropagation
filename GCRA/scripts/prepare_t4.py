@@ -190,31 +190,34 @@ import types
 import torch
 
 
-class LegacyDatasetMetadata:
+class IgnoredMetadata:
+    # Historical training objects may be pickled as classes, mappings or lists.
     def __new__(cls, *args, **kwargs):
         return object.__new__(cls)
 
-    def __init__(self, *args, **kwargs):
+    def discard(self, *args, **kwargs):
         pass
 
-    def __setstate__(self, state):
-        pass
+    __init__ = __setstate__ = __setitem__ = append = extend = discard
 
 
 class CheckpointUnpickler(pickle.Unpickler):
+    # PyTorch's ZIP wrapper resolves storage types and persistent storage IDs.
+    # Only reconstruct dense weights and their standard containers here.
+    required = {
+        ('collections', 'OrderedDict'),
+        ('torch._utils', '_rebuild_tensor'),
+        ('torch._utils', '_rebuild_tensor_v2'),
+        ('torch._utils', '_rebuild_parameter'),
+        ('torch._utils', '_rebuild_parameter_with_state'),
+    }
+    ignored = set()
+
     def find_class(self, module, name):
-        # The trusted training checkpoint serialized dataset objects alongside
-        # its state_dict. Their historical code is unnecessary for inference.
-        if module == 'utils.dataset' or module.startswith('utils.dataset.'):
-            return LegacyDatasetMetadata
-        try:
+        if (module, name) in self.required:
             return super().find_class(module, name)
-        except ModuleNotFoundError as exc:
-            missing = exc.name or ''
-            if missing == 'utils.dataset' or missing.startswith('utils.dataset.'):
-                print(f'Skipping legacy dataset metadata {module!r}.{name}', flush=True)
-                return LegacyDatasetMetadata
-            raise
+        self.ignored.add(f'{module}.{name}')
+        return IgnoredMetadata
 
 
 checkpoint_pickle=types.ModuleType('gcra_checkpoint_pickle')
@@ -226,12 +229,21 @@ if torch.__version__.split('+', 1)[0] != '1.13.1':
     raise RuntimeError(f'Legacy checkpoint converter expects PyTorch 1.13.1, got {torch.__version__}')
 with torch.serialization._open_zipfile_reader(sys.argv[1]) as archive:
     obj=torch.serialization._load(archive, 'cpu', checkpoint_pickle, encoding='utf-8')
+print('Skipped checkpoint globals:', sorted(CheckpointUnpickler.ignored), flush=True)
 state=obj.get('state_dict', obj) if isinstance(obj, dict) else None
 if not isinstance(state, dict) or not state or not all(
     isinstance(key, str) and torch.is_tensor(value) for key, value in state.items()
 ):
     raise ValueError('Expected a nonempty checkpoint state_dict of named tensors')
-torch.save(dict(state), sys.argv[2])
+state = dict(state)
+torch.save(state, sys.argv[2])
+restored = torch.load(sys.argv[2], map_location='cpu')
+if restored.keys() != state.keys():
+    raise ValueError('Checkpoint keys changed during conversion')
+for key, value in state.items():
+    copy = restored[key]
+    if copy.dtype != value.dtype or not torch.equal(copy, value):
+        raise ValueError(f'Checkpoint tensor changed or contains NaN: {key}')
 print(f'Converted checkpoint: {len(state)} named tensors', flush=True)
 """,original,work/'converted.ckpt',cwd=scripts.parent)
         persist(work/'converted.ckpt',weights)
