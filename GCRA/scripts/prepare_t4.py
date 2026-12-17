@@ -183,11 +183,44 @@ print('Sparse CUDA convolution OK')
     original=drive/'epoch=99-step=12499.ckpt'
     weights=cache/(sha(original)+'-weights-only.ckpt')
     if not weights.exists():
-        run(py,'-c',"""import torch,sys
-obj=torch.load(sys.argv[1],map_location='cpu')
-state=obj.get('state_dict',obj)
-assert state and all(torch.is_tensor(v) for v in state.values())
-torch.save(dict(state),sys.argv[2])
+        run(py,'-c',"""import pickle
+import sys
+import types
+
+import torch
+
+
+class LegacyDatasetMetadata:
+    def __new__(cls, *args, **kwargs):
+        return object.__new__(cls)
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def __setstate__(self, state):
+        pass
+
+
+class CheckpointUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        # The trusted training checkpoint serialized dataset objects alongside
+        # its state_dict. Their historical code is unnecessary for inference.
+        if module == 'utils.dataset' or module.startswith('utils.dataset.'):
+            return LegacyDatasetMetadata
+        return super().find_class(module, name)
+
+
+checkpoint_pickle=types.ModuleType('gcra_checkpoint_pickle')
+checkpoint_pickle.Unpickler=CheckpointUnpickler
+checkpoint_pickle.load=pickle.load
+obj=torch.load(sys.argv[1], map_location='cpu', pickle_module=checkpoint_pickle)
+state=obj.get('state_dict', obj) if isinstance(obj, dict) else None
+if not isinstance(state, dict) or not state or not all(
+    isinstance(key, str) and torch.is_tensor(value) for key, value in state.items()
+):
+    raise ValueError('Expected a nonempty checkpoint state_dict of named tensors')
+torch.save(dict(state), sys.argv[2])
+print(f'Converted checkpoint: {len(state)} named tensors', flush=True)
 """,original,work/'converted.ckpt',cwd=scripts.parent)
         persist(work/'converted.ckpt',weights)
     rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=scripts,text=True).strip()
