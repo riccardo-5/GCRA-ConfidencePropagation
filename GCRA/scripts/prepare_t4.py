@@ -157,6 +157,14 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
         # The upstream setup otherwise deletes Ninja's incremental build state.
         updated=code.replace('"-O3"', '"-O1"').replace('run_command("rm", "-rf", "build")\n', '', 1)
         update_source(setup, updated, code)
+        # Python 3.10 removed the collections alias for Sequence.
+        for source in (src/'MinkowskiEngine').rglob('*.py'):
+            code=source.read_text()
+            updated=code.replace('from collections import Sequence, namedtuple\n',
+                                 'from collections import namedtuple\nfrom collections.abc import Sequence\n')
+            updated=updated.replace('from collections import Sequence\n',
+                                    'from collections.abc import Sequence\n')
+            update_source(source, updated, code)
         run(py,'setup.py','bdist_wheel','--blas=openblas','--force_cuda',cwd=src)
         wheel=next((src/'dist').glob('*.whl'))
     run(py,'-m','pip','install','--no-deps','--force-reinstall',wheel)
