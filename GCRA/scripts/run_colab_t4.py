@@ -5,24 +5,29 @@ from google.colab import drive
 drive.mount('/content/drive')
 scripts=Path(__file__).resolve().parent
 import argparse
+import os
 import hashlib
 import re
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--publish-only', metavar='RUN_SHA')
+parser.add_argument('--ablation08', action='store_true')
 args = parser.parse_args()
+child_env = dict(os.environ, GCRA_ABLATION08='1' if args.ablation08 else '0')
 rev = args.publish_only or subprocess.check_output(
     ['git', 'rev-parse', 'HEAD'], cwd=scripts, text=True).strip()
 if not re.fullmatch('[0-9a-f]{40}', rev):
     raise ValueError('Expected a full run commit SHA')
 out = Path('/content/drive/MyDrive/GCRA/gpu_runs') / rev
+if args.ablation08:
+    out = out / 'target_gates_v1'
 if args.publish_only is None:
     out.mkdir(exist_ok=True,parents=True)
     log=out/(datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.log')
     print('GCRA',rev,log,flush=True)
     with log.open('w') as stream:
         proc=subprocess.Popen([sys.executable,'-u',str(scripts/'prepare_t4.py')],
-                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
+                              env=child_env, stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
         try:
             for line in proc.stdout:
                 print(line,end='',flush=True)
@@ -49,6 +54,10 @@ def publish():
               'mean_confidence', 'ece15', 'iou']
     regions = {'all', 'far', 'transferred', 'transferred_far',
                'common', 'common_far', 'common_pose', 'common_pose_far'}
+    if args.ablation08:
+        if manifest.get('protocol') != 'target_gates_v1':
+            raise ValueError('Unexpected ablation manifest')
+        regions.update(('agree', 'disagree'))
     rows = {}
     for key, row in sorted(report['metrics'].items()):
         _, region = key.split('/')
@@ -62,14 +71,20 @@ def publish():
             if any(x is not None and type(x) not in (int, float) for x in numbers):
                 raise ValueError('Only numeric metrics can be published')
         rows[key] = values
+    if args.ablation08:
+        for column in rows.values():
+            column[-1] = [round(x, 8) if x is not None else None for x in column[-1]] if column[-1] else None
     if rows['source/all'][0] != 23358158:
         raise ValueError('Unexpected point count')
     payload = json.dumps(dict(columns=fields, rows=rows), separators=(',', ':'), allow_nan=False)
+    if args.ablation08:
+        print('Target ablations complete', out)
     marker = out / ('published-' + hashlib.sha256(payload.encode()).hexdigest() + '.txt')
     if marker.exists():
         print('Already published', marker.read_text())
         return
-    body = f'### GCRA Colab · sequence 08 · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
+    title = 'GCRA target gates v1' if args.ablation08 else 'GCRA Colab'
+    body = f'### {title} · sequence 08 · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
     if len(body) > 65000:
         raise ValueError('Summary too long')
     for secret in ('GCRA_PR_TOKEN', 'GITHUB_TOKEN'):
