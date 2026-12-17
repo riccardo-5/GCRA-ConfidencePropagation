@@ -188,7 +188,7 @@ obj=torch.load(sys.argv[1],map_location='cpu')
 state=obj.get('state_dict',obj)
 assert state and all(torch.is_tensor(v) for v in state.values())
 torch.save(dict(state),sys.argv[2])
-""",original,work/'converted.ckpt')
+""",original,work/'converted.ckpt',cwd=scripts.parent)
         persist(work/'converted.ckpt',weights)
     rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=scripts,text=True).strip()
     out=drive/'gpu_runs'/rev
