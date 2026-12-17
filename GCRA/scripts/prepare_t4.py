@@ -207,7 +207,14 @@ class CheckpointUnpickler(pickle.Unpickler):
         # its state_dict. Their historical code is unnecessary for inference.
         if module == 'utils.dataset' or module.startswith('utils.dataset.'):
             return LegacyDatasetMetadata
-        return super().find_class(module, name)
+        try:
+            return super().find_class(module, name)
+        except ModuleNotFoundError as exc:
+            missing = exc.name or ''
+            if missing == 'utils.dataset' or missing.startswith('utils.dataset.'):
+                print(f'Skipping legacy dataset metadata {module!r}.{name}', flush=True)
+                return LegacyDatasetMetadata
+            raise
 
 
 checkpoint_pickle=types.ModuleType('gcra_checkpoint_pickle')
