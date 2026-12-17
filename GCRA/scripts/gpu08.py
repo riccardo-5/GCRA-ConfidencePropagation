@@ -18,7 +18,13 @@ os.chdir(ROOT)
 root=seq.parent
 out.mkdir(parents=True,exist_ok=True)
 cfg=yaml.safe_load(Path('configs/adaptation/temporal_tta_synth4d2kitti.yaml').read_text())
-poses,pairs=load(seq,ROOT/'reports/kiss08',suma)
+independent = os.environ.get('GCRA_SEQ10') == '1'
+if independent:
+    if seq.name!='10' or os.environ.get('GCRA_FUSION08')!='1':
+        raise ValueError('Expected fusion10')
+    poses={'kiss_icp':np.load(seq/'kiss10.npy',allow_pickle=False)}
+else:
+    poses,pairs=load(seq,ROOT/'reports/kiss08',suma)
 scans=[seq/f'velodyne/{i:06d}.bin' for i in range(200)]
 labels=[seq/f'labels/{i:06d}.label' for i in range(200)]
 lut=np.full(65536,-2)
@@ -29,13 +35,14 @@ def truth(i):
     if len(g)*16!=scans[i].stat().st_size or g.min()<-1 or g.max()>6:
         raise ValueError(f'Bad labels {i}')
     return g
-if sum(int((truth(i)>=0).sum()) for i in range(200))!=23358158:
+support=sum(int((truth(i)>=0).sum()) for i in range(200))
+if support<=0 or (not independent and support!=23358158):
     raise ValueError('Unexpected label support')
 t=cfg["temporal_tta"]; d=cfg["dataset"]
 torch.manual_seed(1234); np.random.seed(1234)
 device=torch.device("cuda")
 model=load_model(cfg,str(weights),device)
-ds=SemanticKITTIPairedDataset(dataset_path=str(root),sequence="08",phase="all",frame_step_s=t["frame_step_s"],min_ego_distance=t["min_ego_distance"],voxel_size=d["voxel_size"],use_intensity=d.get("use_intensity",False))
+ds=SemanticKITTIPairedDataset(dataset_path=str(root),sequence=seq.name,phase="all",frame_step_s=t["frame_step_s"],min_ego_distance=t["min_ego_distance"],voxel_size=d["voxel_size"],use_intensity=d.get("use_intensity",False))
 wrappers={v:MinkowskiTTAWrapper(model=model,voxel_size=d["voxel_size"],num_views=v,device=device) for v in (1,4)}
 single=[]
 for view in wrappers[4].views_config:
@@ -58,10 +65,18 @@ def infer(i):
         if len(cache)>12: cache.popitem(last=False)
     return cache[i]
 
-if not ds.metadata_valid['08'] or not np.allclose(ds.poses['08'][:200],poses['kitti'],atol=5e-5):
+if independent:
+    if not ds.metadata_valid['10'] or len(ds.poses['10'])<200 or not np.isfinite(ds.poses['10'][:200]).all():
+        raise ValueError('Missing KITTI pairing poses')
+    pairs={i:ds.find_past_frame_idx('10',i) for i in range(200)}
+    pairs={i:j for i,j in pairs.items() if j is not None}
+    if not pairs or not all(0<=j<i for i,j in pairs.items()):
+        raise ValueError('Invalid sequence 10 schedule')
+    print('Sequence 10 pairs',len(pairs),flush=True)
+elif not ds.metadata_valid['08'] or not np.allclose(ds.poses['08'][:200],poses['kitti'],atol=5e-5):
     raise ValueError('Baseline convention mismatch')
-poses['kitti']=ds.poses['08'][:200]
-if any(ds.find_past_frame_idx('08',i)!=pairs.get(i) for i in range(200)):
+if not independent: poses['kitti']=ds.poses['08'][:200]
+if not independent and any(ds.find_past_frame_idx('08',i)!=pairs.get(i) for i in range(200)):
     raise ValueError('Pair mismatch')
 if len(single)!=4 or t['fusion_alpha']!=.8:
     raise ValueError('Protocol mismatch')
@@ -73,6 +88,9 @@ fusion = os.environ.get('GCRA_FUSION08') == '1'
 if fusion:
     from fusion08 import evaluate, protocol
     meta.update(protocol)
+    if independent:
+        meta.update(sequence='10',support=support,pairs=pairs,inputs=digest(seq/'inputs10.json'),
+                    kiss='1.2.3',views=[single[0].views_config[0]])
 if ablation:
     meta['protocol'] = 'target_gates_v1'
     meta['disagreement'] = 'at least two distinct argmax labels among the four current views'

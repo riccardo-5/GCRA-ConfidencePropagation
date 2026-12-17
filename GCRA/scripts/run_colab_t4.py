@@ -14,8 +14,10 @@ parser.add_argument('--publish-only', metavar='RUN_SHA')
 modes = parser.add_mutually_exclusive_group()
 modes.add_argument('--ablation08', action='store_true')
 modes.add_argument('--fusion08', action='store_true')
+modes.add_argument('--fusion10',action='store_true')
 args = parser.parse_args()
-child_env = dict(os.environ, GCRA_FUSION08=str(int(args.fusion08)), GCRA_ABLATION08='1' if args.ablation08 else '0')
+args.fusion08 = args.fusion08 or args.fusion10
+child_env = dict(os.environ, GCRA_SEQ10=str(int(args.fusion10)), GCRA_FUSION08=str(int(args.fusion08)), GCRA_ABLATION08='1' if args.ablation08 else '0')
 rev = args.publish_only or subprocess.check_output(
     ['git', 'rev-parse', 'HEAD'], cwd=scripts, text=True).strip()
 if not re.fullmatch('[0-9a-f]{40}', rev):
@@ -25,6 +27,8 @@ if args.ablation08:
     out = out / 'target_gates_v1'
 if args.fusion08:
     out = out / 'fusion_v1'
+if args.fusion10:
+    out = out / 'seq10'
 if args.publish_only is None and not (args.fusion08 and (out/'results.json').exists()
                                     and json.loads((out/'results.json').read_text()).get('complete') is True):
     out.mkdir(exist_ok=True,parents=True)
@@ -72,11 +76,17 @@ def publish():
             raise ValueError('Incomplete fusion metrics')
         for method in ('source','fixed','ratio','geometry'):
             row = report['metrics'][method+'/all']
-            if row['points'] != 23358158 or report['metrics'][method+'/transferred']['points'] != 1234717:
+            if args.fusion10:
+                matched = report['metrics']['source/transferred']['points']
+                if (manifest.get('sequence')!='10' or row['points']!=manifest['support']
+                        or not 0<matched<=row['points']
+                        or report['metrics'][method+'/transferred']['points']!=matched):
+                    raise ValueError('Sequence 10 population mismatch')
+            elif row['points'] != 23358158 or report['metrics'][method+'/transferred']['points'] != 1234717:
                 raise ValueError('Fusion population differs from target_gates_v1')
             print(method, 'mIoU', row['miou'], 'accuracy', row['accuracy'],
                   'coverage', row['coverage'], 'ECE', row['ece15'])
-        for name, ref in [('source', 0.41004336383534346), ('fixed', 0.42258195173016533)]:
+        for name, ref in [] if args.fusion10 else [('source', 0.41004336383534346), ('fixed', 0.42258195173016533)]:
             if abs(report['metrics'][name+'/all']['miou'] - ref) > 1e-5:
                 raise ValueError('Unexpected control mIoU: ' + name)
     rows = {}
@@ -95,7 +105,7 @@ def publish():
     if args.ablation08:
         for column in rows.values():
             column[-1] = [round(x, 8) if x is not None else None for x in column[-1]] if column[-1] else None
-    if rows['source/all'][0] != 23358158:
+    if not args.fusion10 and rows['source/all'][0] != 23358158:
         raise ValueError('Unexpected point count')
     payload = json.dumps(dict(columns=fields, rows=rows), separators=(',', ':'), allow_nan=False)
     if args.ablation08:
@@ -107,7 +117,8 @@ def publish():
     title = 'GCRA target gates v1' if args.ablation08 else 'GCRA Colab'
     if args.fusion08:
         title = 'GCRA fusion v1 · KISS-ICP · single view · confidence only · sigma 0.15 m'
-    body = f'### {title} · sequence 08 · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
+    sequence = '10' if args.fusion10 else '08'
+    body = f'### {title} · sequence {sequence} · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
     if len(body) > 65000:
         raise ValueError('Summary too long')
     failures = []
@@ -122,7 +133,7 @@ def publish():
         failures.append(f'{secret}: empty')
     else:
         print('Drive only.', ', '.join(failures))
-        print(f"Retry from Colab with --publish-only {rev}" + (' --ablation08' if args.ablation08 else ' --fusion08' if args.fusion08 else ''))
+        print(f"Retry from Colab with --publish-only {rev}" + (' --ablation08' if args.ablation08 else ' --fusion10' if args.fusion10 else ' --fusion08' if args.fusion08 else ''))
         return
     response = requests.post(
         'https://api.github.com/repos/riccardo-5/GCRA-ConfidencePropagation/issues/1/comments',
