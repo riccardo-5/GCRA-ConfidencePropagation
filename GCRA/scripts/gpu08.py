@@ -64,6 +64,10 @@ if len(single)!=4 or t['fusion_alpha']!=.8:
 meta=dict(commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
           weights=digest(weights),labels=[digest(f) for f in labels],torch=str(torch.__version__),
           gpu=torch.cuda.get_device_name(),views=wrappers[4].views_config,params=t)
+ablation = os.environ.get('GCRA_ABLATION08') == '1'
+if ablation:
+    meta['protocol'] = 'target_gates_v1'
+    meta['disagreement'] = 'at least two distinct argmax labels among the four current views'
 meta=json.loads(json.dumps(meta))
 def write(path,obj):
     tmp=path.with_suffix('.part')
@@ -99,11 +103,60 @@ def frame(i):
                     probs[alt]=p[v]+(probs[name]-p[v])*(alpha/.8)
                     masks[alt]=masks[name]
     return collect(probs,masks,g,far,t['tau_pseudo'])
+def ablation_frame(i):
+    from metrics08 import counts
+
+    x, predictions = infer(i)
+    labels = truth(i)
+    far = x.norm(dim=1) > t['r_far']
+    votes = torch.stack([predictions[k].argmax(1) for k in (1, 11, 12, 13)])
+    disagree = (votes != votes[0]).any(dim=0)
+    regions = {'all': np.ones(len(labels), bool), 'far': far.cpu().numpy()}
+    output = {}
+
+    def record(name, probabilities, masks):
+        confidence, predicted = probabilities.max(dim=1)
+        y = predicted.cpu().numpy()
+        c = confidence.cpu().numpy()
+        for region, mask in masks.items():
+            output[f'{name}/{region}'] = counts(y, c, labels, mask, t['tau_pseudo'])
+
+    split = {'agree': (~disagree).cpu().numpy(), 'disagree': disagree.cpu().numpy()}
+    j = pairs.get(i)
+    for v, base, prefix in [(1, 'source', 'propagation'), (4, 'tta', 'gcra')]:
+        current = predictions[v]
+        record(base, current, {**regions, **split})
+        low = current.max(dim=1).values < t['conf_thresh_low']
+        gates = {'or': far | low, 'distance': far, 'confidence': low,
+                 'and': far & low, 'agree': ~disagree, 'disagree': disagree}
+        for pose, trajectory in poses.items():
+            fused = current
+            transferred = torch.zeros_like(far)
+            if j is not None:
+                xp, previous = infer(j)
+                transform = torch.from_numpy(np.linalg.inv(trajectory[i]) @ trajectory[j]).to(x)
+                result = propagate_near_to_far_confidence(
+                    xp, previous[v], x, current, transform, **{k: t[k] for k in keys})
+                fused = result['refined_probs']
+                transferred = result['transfer_mask'].bool()
+                if (transferred & ~gates['or']).any():
+                    raise ValueError('Transfer outside original eligibility')
+            # Fusion is pointwise. Revert rejected targets to their original prediction.
+            for gate, eligible in gates.items():
+                active = transferred & eligible
+                method = f'{prefix}_{pose}_{gate}'
+                selected = torch.where(active[:, None], fused, current)
+                mask = active.cpu().numpy()
+                record(method, selected, {**regions, 'transferred': mask})
+                record(method, current, {'before_transfer': mask})
+    return output
+
+
 with torch.no_grad():
     for i in range(200):
         path=out/f'frame_{i:03}.json'
         if not path.exists():
-            write(path,frame(i))
+            write(path, ablation_frame(i) if ablation else frame(i))
         for name,val in json.loads(path.read_text()).items():
             stats[name]+=np.array(val)
         if i%10==9:
