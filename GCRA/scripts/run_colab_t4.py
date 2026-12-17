@@ -11,9 +11,11 @@ import re
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--publish-only', metavar='RUN_SHA')
-parser.add_argument('--ablation08', action='store_true')
+modes = parser.add_mutually_exclusive_group()
+modes.add_argument('--ablation08', action='store_true')
+modes.add_argument('--fusion08', action='store_true')
 args = parser.parse_args()
-child_env = dict(os.environ, GCRA_ABLATION08='1' if args.ablation08 else '0')
+child_env = dict(os.environ, GCRA_FUSION08=str(int(args.fusion08)), GCRA_ABLATION08='1' if args.ablation08 else '0')
 rev = args.publish_only or subprocess.check_output(
     ['git', 'rev-parse', 'HEAD'], cwd=scripts, text=True).strip()
 if not re.fullmatch('[0-9a-f]{40}', rev):
@@ -21,7 +23,10 @@ if not re.fullmatch('[0-9a-f]{40}', rev):
 out = Path('/content/drive/MyDrive/GCRA/gpu_runs') / rev
 if args.ablation08:
     out = out / 'target_gates_v1'
-if args.publish_only is None:
+if args.fusion08:
+    out = out / 'fusion_v1'
+if args.publish_only is None and not (args.fusion08 and (out/'results.json').exists()
+                                    and json.loads((out/'results.json').read_text()).get('complete') is True):
     out.mkdir(exist_ok=True,parents=True)
     log=out/(datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.log')
     print('GCRA',rev,log,flush=True)
@@ -58,6 +63,22 @@ def publish():
         if manifest.get('protocol') != 'target_gates_v1':
             raise ValueError('Unexpected ablation manifest')
         regions.update(('agree', 'disagree'))
+    if args.fusion08:
+        if manifest.get('protocol') != 'fusion_v1':
+            raise ValueError('Unexpected fusion manifest')
+        expected = {f'{method}/{region}' for method in ('source','fixed','ratio','geometry')
+                    for region in ('all','far','transferred')}
+        if set(report['metrics']) != expected:
+            raise ValueError('Incomplete fusion metrics')
+        for method in ('source','fixed','ratio','geometry'):
+            row = report['metrics'][method+'/all']
+            if row['points'] != 23358158 or report['metrics'][method+'/transferred']['points'] != 1234717:
+                raise ValueError('Fusion population differs from target_gates_v1')
+            print(method, 'mIoU', row['miou'], 'accuracy', row['accuracy'],
+                  'coverage', row['coverage'], 'ECE', row['ece15'])
+        for name, ref in [('source', 0.41004336383534346), ('fixed', 0.42258195173016533)]:
+            if abs(report['metrics'][name+'/all']['miou'] - ref) > 1e-5:
+                raise ValueError('Unexpected control mIoU: ' + name)
     rows = {}
     for key, row in sorted(report['metrics'].items()):
         _, region = key.split('/')
@@ -84,6 +105,8 @@ def publish():
         print('Already published', marker.read_text())
         return
     title = 'GCRA target gates v1' if args.ablation08 else 'GCRA Colab'
+    if args.fusion08:
+        title = 'GCRA fusion v1 · KISS-ICP · single view · confidence only · sigma 0.15 m'
     body = f'### {title} · sequence 08 · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
     if len(body) > 65000:
         raise ValueError('Summary too long')
@@ -99,13 +122,15 @@ def publish():
         failures.append(f'{secret}: empty')
     else:
         print('Drive only.', ', '.join(failures))
-        print(f"Retry from Colab with --publish-only {rev}" + (' --ablation08' if args.ablation08 else ''))
+        print(f"Retry from Colab with --publish-only {rev}" + (' --ablation08' if args.ablation08 else ' --fusion08' if args.fusion08 else ''))
         return
     response = requests.post(
         'https://api.github.com/repos/riccardo-5/GCRA-ConfidencePropagation/issues/1/comments',
         headers={'Authorization': 'Bearer ' + token}, json={'body': body}, timeout=30)
     if response.status_code != 201:
-        raise RuntimeError(f'GitHub HTTP {response.status_code}. Check {secret} and PR write access.')
+        raise RuntimeError(f'GitHub HTTP {response.status_code} ({secret}). Results saved on Drive. '
+                           f"Rate limit remaining: {response.headers.get('X-RateLimit-Remaining')}. "
+                           f"Accepted permissions: {response.headers.get('X-Accepted-GitHub-Permissions')}")
     url = response.json()['html_url']
     marker.write_text(url)
     print('Published', url)

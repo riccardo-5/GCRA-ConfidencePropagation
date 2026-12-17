@@ -47,7 +47,11 @@ def infer(i):
     if i not in cache:
         x,f=ds.load_point_cloud(str(scans[i]))
         x=torch.from_numpy(x).to(device); f=torch.from_numpy(f).to(device)
-        views=[w(x,f)[0] for w in single]
+        views=[w(x,f)[0] for w in (single[:1] if fusion else single)]
+        if fusion:
+            cache[i]=(x,{1:views[0]})
+            if len(cache)>12: cache.popitem(last=False)
+            return cache[i]
         avg=views[0].clone()
         for q in views[1:]: avg+=q
         cache[i]=(x,{1:views[0],4:avg/4,11:views[1],12:views[2],13:views[3]})
@@ -65,6 +69,10 @@ meta=dict(commit=subprocess.check_output(['git','rev-parse','HEAD'],text=True).s
           weights=digest(weights),labels=[digest(f) for f in labels],torch=str(torch.__version__),
           gpu=torch.cuda.get_device_name(),views=wrappers[4].views_config,params=t)
 ablation = os.environ.get('GCRA_ABLATION08') == '1'
+fusion = os.environ.get('GCRA_FUSION08') == '1'
+if fusion:
+    from fusion08 import evaluate, protocol
+    meta.update(protocol)
 if ablation:
     meta['protocol'] = 'target_gates_v1'
     meta['disagreement'] = 'at least two distinct argmax labels among the four current views'
@@ -156,7 +164,10 @@ with torch.no_grad():
     for i in range(200):
         path=out/f'frame_{i:03}.json'
         if not path.exists():
-            write(path, ablation_frame(i) if ablation else frame(i))
+            if fusion:
+                write(path, evaluate(i, pairs.get(i), poses['kiss_icp'], infer, truth(i), t))
+            else:
+                write(path, ablation_frame(i) if ablation else frame(i))
         for name,val in json.loads(path.read_text()).items():
             stats[name]+=np.array(val)
         if i%10==9:

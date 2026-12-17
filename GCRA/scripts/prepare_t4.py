@@ -251,6 +251,8 @@ print(f'Converted checkpoint: {len(state)} named tensors', flush=True)
     out=drive/'gpu_runs'/rev
     if os.environ.get('GCRA_ABLATION08') == '1':
         out = out / 'target_gates_v1'
+    if os.environ.get('GCRA_FUSION08') == '1':
+        out = out / 'fusion_v1'
     run(py,'-u',scripts/'gpu08.py',data,work/'suma.txt',weights,out)
     result=json.loads((out/'results.json').read_text())
     if not result['complete']:
