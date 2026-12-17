@@ -19,10 +19,11 @@ root=seq.parent
 out.mkdir(parents=True,exist_ok=True)
 cfg=yaml.safe_load(Path('configs/adaptation/temporal_tta_synth4d2kitti.yaml').read_text())
 independent = os.environ.get('GCRA_SEQ10') == '1'
+compare = os.environ.get('GCRA_COMPARE','')
 if independent:
-    if seq.name!='10' or os.environ.get('GCRA_FUSION08')!='1':
+    if seq.name!=(compare or '10') or os.environ.get('GCRA_FUSION08')!='1':
         raise ValueError('Expected fusion10')
-    poses={'kiss_icp':np.load(seq/'kiss10.npy',allow_pickle=False)}
+    poses={'kiss_icp':np.load(seq/f'kiss{seq.name}.npy',allow_pickle=False)}
 else:
     poses,pairs=load(seq,ROOT/'reports/kiss08',suma)
 scans=[seq/f'velodyne/{i:06d}.bin' for i in range(200)]
@@ -66,13 +67,15 @@ def infer(i):
     return cache[i]
 
 if independent:
-    if not ds.metadata_valid['10'] or len(ds.poses['10'])<200 or not np.isfinite(ds.poses['10'][:200]).all():
+    if not ds.metadata_valid[seq.name] or len(ds.poses[seq.name])<200 or not np.isfinite(ds.poses[seq.name][:200]).all():
         raise ValueError('Missing KITTI pairing poses')
-    pairs={i:ds.find_past_frame_idx('10',i) for i in range(200)}
+    pairs={i:ds.find_past_frame_idx(seq.name,i) for i in range(200)}
     pairs={i:j for i,j in pairs.items() if j is not None}
     if not pairs or not all(0<=j<i for i,j in pairs.items()):
         raise ValueError('Invalid sequence 10 schedule')
-    print('Sequence 10 pairs',len(pairs),flush=True)
+    if compare:
+        poses['kitti']=np.asarray(ds.poses[seq.name][:200],dtype=np.float64)
+    print(f'Sequence {seq.name} pairs',len(pairs),flush=True)
 elif not ds.metadata_valid['08'] or not np.allclose(ds.poses['08'][:200],poses['kitti'],atol=5e-5):
     raise ValueError('Baseline convention mismatch')
 if not independent: poses['kitti']=ds.poses['08'][:200]
@@ -88,8 +91,11 @@ fusion = os.environ.get('GCRA_FUSION08') == '1'
 if fusion:
     from fusion08 import evaluate, protocol
     meta.update(protocol)
+    if compare:
+        from fusion08 import compare_poses
+        meta.update(pose=['kitti','kiss_icp'], pairing='kitti',protocol='pose_comparison_v1')
     if independent:
-        meta.update(sequence='10',support=support,pairs=pairs,inputs=digest(seq/'inputs10.json'),
+        meta.update(sequence=seq.name,support=support,pairs=pairs,inputs=digest(seq/f'inputs{seq.name}.json'),
                     kiss='1.2.3',views=[single[0].views_config[0]])
 if ablation:
     meta['protocol'] = 'target_gates_v1'
@@ -182,7 +188,9 @@ with torch.no_grad():
     for i in range(200):
         path=out/f'frame_{i:03}.json'
         if not path.exists():
-            if fusion:
+            if compare:
+                write(path, compare_poses(i,pairs.get(i),poses,infer,truth(i),t))
+            elif fusion:
                 write(path, evaluate(i, pairs.get(i), poses['kiss_icp'], infer, truth(i), t))
             else:
                 write(path, ablation_frame(i) if ablation else frame(i))
@@ -191,4 +199,4 @@ with torch.no_grad():
         if i%10==9:
             write(out/'results.json',dict(frames=i+1,complete=i==199,
                   metrics={k:summary(v) for k,v in stats.items()}))
-            print(i+1,summary(stats['source/all'])['miou'],flush=True)
+            print(i+1,summary(stats['kiss_icp_source/all' if compare else 'source/all'])['miou'],flush=True)

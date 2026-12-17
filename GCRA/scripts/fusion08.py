@@ -8,7 +8,7 @@ protocol = dict(protocol='fusion_v1', pose='kiss_icp', target='confidence',
                 inference_views=1, sigma_m=0.15, residual='nearest_valid_m')
 
 
-def evaluate(i, j, poses, infer, labels, t):
+def evaluate(i, j, poses, infer, labels, t, return_masks=False):
     x, predictions = infer(i)
     current = predictions[1]
     low = current.amax(1) < t['conf_thresh_low']
@@ -45,10 +45,28 @@ def evaluate(i, j, poses, infer, labels, t):
 
     regions = dict(all=np.ones(len(labels), bool), far=far.cpu().numpy(),
                    transferred=active.cpu().numpy())
+    if return_masks:
+        return variants, regions
+    return summarize(variants, regions, labels, t)
+
+
+def summarize(variants, regions, labels, t):
     output = {}
     for name, result in variants.items():
         confidence, predicted = result.max(1)
         y, c = predicted.cpu().numpy(), confidence.cpu().numpy()
         for region, mask in regions.items():
             output[f'{name}/{region}'] = counts(y, c, labels, mask, t['tau_pseudo'])
+    return output
+
+
+def compare_poses(i, j, poses, infer, labels, t):
+    # Same input predictions, frame IDs and eligibility. Only alignment varies.
+    runs = {key: evaluate(i,j,poses[key],infer,labels,t,return_masks=True)
+            for key in ('kitti','kiss_icp')}
+    common = runs['kitti'][1]['transferred'] & runs['kiss_icp'][1]['transferred']
+    output = {}
+    for key, (variants, regions) in runs.items():
+        rows = summarize(variants, dict(regions, common=common), labels, t)
+        output.update({f'{key}_{name}': value for name,value in rows.items()})
     return output

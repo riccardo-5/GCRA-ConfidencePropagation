@@ -15,9 +15,11 @@ modes = parser.add_mutually_exclusive_group()
 modes.add_argument('--ablation08', action='store_true')
 modes.add_argument('--fusion08', action='store_true')
 modes.add_argument('--fusion10',action='store_true')
+modes.add_argument('--compare', choices=['09','10'])
 args = parser.parse_args()
+args.fusion10 = args.fusion10 or bool(args.compare)
 args.fusion08 = args.fusion08 or args.fusion10
-child_env = dict(os.environ, GCRA_SEQ10=str(int(args.fusion10)), GCRA_FUSION08=str(int(args.fusion08)), GCRA_ABLATION08='1' if args.ablation08 else '0')
+child_env = dict(os.environ, GCRA_COMPARE=args.compare or "", GCRA_SEQ10=str(int(args.fusion10)), GCRA_FUSION08=str(int(args.fusion08)), GCRA_ABLATION08='1' if args.ablation08 else '0')
 rev = args.publish_only or subprocess.check_output(
     ['git', 'rev-parse', 'HEAD'], cwd=scripts, text=True).strip()
 if not re.fullmatch('[0-9a-f]{40}', rev):
@@ -28,7 +30,7 @@ if args.ablation08:
 if args.fusion08:
     out = out / 'fusion_v1'
 if args.fusion10:
-    out = out / 'seq10'
+    out = out / ('compare'+args.compare if args.compare else 'seq10')
 if args.publish_only is None and not (args.fusion08 and (out/'results.json').exists()
                                     and json.loads((out/'results.json').read_text()).get('complete') is True):
     out.mkdir(exist_ok=True,parents=True)
@@ -67,7 +69,33 @@ def publish():
         if manifest.get('protocol') != 'target_gates_v1':
             raise ValueError('Unexpected ablation manifest')
         regions.update(('agree', 'disagree'))
-    if args.fusion08:
+    if args.compare:
+        if manifest.get('protocol') != 'pose_comparison_v1' or manifest['sequence'] != args.compare:
+            raise ValueError('Wrong comparison manifest')
+        m = report['metrics']
+        methods = ('source','fixed','ratio','geometry')
+        backends = ('kitti','kiss_icp')
+        if set(m) != {f'{b}_{a}/{s}' for b in backends for a in methods
+                      for s in ('all','far','transferred','common')}:
+            raise ValueError('Incomplete comparison')
+        if m['kitti_source/all'] != m['kiss_icp_source/all']:
+            raise ValueError('Source mismatch')
+        common = m['kitti_source/common']['points']
+        for b in backends:
+            matched = m[b+'_source/transferred']['points']
+            for a in methods:
+                key = b+'_'+a
+                if not (0 <= common <= matched <= manifest['support']
+                        and m[key+'/all']['points']==manifest['support']
+                        and m[key+'/common']['points']==common
+                        and m[key+'/transferred']['points']==matched):
+                    raise ValueError('Inconsistent population: '+key)
+        if args.compare == '10':
+            refs = (0.299834,0.299935,0.299924,0.301375)
+            if (manifest['support'] != 24077046 or m['kiss_icp_source/transferred']['points'] != 1036037
+                    or any(abs(m['kiss_icp_'+a+'/all']['miou']-ref)>1e-5 for a,ref in zip(methods,refs))):
+                raise ValueError('Sequence 10 KISS controls differ from the prior run. Results saved on Drive.')
+    elif args.fusion08:
         if manifest.get('protocol') != 'fusion_v1':
             raise ValueError('Unexpected fusion manifest')
         expected = {f'{method}/{region}' for method in ('source','fixed','ratio','geometry')
@@ -118,6 +146,9 @@ def publish():
     if args.fusion08:
         title = 'GCRA fusion v1 · KISS-ICP · single view · confidence only · sigma 0.15 m'
     sequence = '10' if args.fusion10 else '08'
+    if args.compare:
+        sequence = args.compare
+        title = 'GCRA pose comparison v1 · KITTI vs KISS-ICP · frozen fusion · KITTI pairs'
     body = f'### {title} · sequence {sequence} · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
     if len(body) > 65000:
         raise ValueError('Summary too long')
@@ -133,7 +164,7 @@ def publish():
         failures.append(f'{secret}: empty')
     else:
         print('Drive only.', ', '.join(failures))
-        print(f"Retry from Colab with --publish-only {rev}" + (' --ablation08' if args.ablation08 else ' --fusion10' if args.fusion10 else ' --fusion08' if args.fusion08 else ''))
+        print(f"Retry from Colab with --publish-only {rev}" + (' --compare '+args.compare if args.compare else ' --ablation08' if args.ablation08 else ' --fusion10' if args.fusion10 else ' --fusion08' if args.fusion08 else ''))
         return
     response = requests.post(
         'https://api.github.com/repos/riccardo-5/GCRA-ConfidencePropagation/issues/1/comments',

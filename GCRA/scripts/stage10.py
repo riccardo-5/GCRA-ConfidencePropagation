@@ -9,7 +9,10 @@ from kiss_icp.pybind import kiss_icp_pybind as native
 
 data, cache, labels = map(Path, sys.argv[1:])
 base = 'https://s3.eu-central-1.amazonaws.com/avg-kitti/data_odometry_'
-prefix = 'dataset/sequences/10/'
+seq = data.name
+if seq not in ('09','10') or cache.name != seq:
+    raise ValueError('Unexpected dataset')
+prefix = f'dataset/sequences/{seq}/'
 N = 200
 hashes = {}
 
@@ -43,7 +46,7 @@ def fetch(kind, entries):
                 raise
             time.sleep(2**attempt)
 
-fetch('poses', [('dataset/poses/10.txt', 'poses.txt')])
+fetch('poses', [(f'dataset/poses/{seq}.txt', 'poses.txt')])
 fetch('calib', [(prefix+n,n) for n in ('times.txt','calib.txt')])
 times = np.loadtxt(data/'times.txt')[:N]
 if len(times)!=N or not np.isfinite(times).all() or not (np.diff(times)>0).all():
@@ -61,13 +64,13 @@ ref = Path(__file__).resolve().parents[1]/'reports/kiss08/config.json'
 odom = KissICP(config)
 if json.loads(config.model_dump_json()) != json.loads(ref.read_text())['kiss']:
     raise ValueError('KISS configuration differs from sequence 08')
-if (cache/'inputs10.json').exists() and (cache/'kiss10.npy').exists():
-    saved = json.loads((cache/'inputs10.json').read_text())
-    raw = (cache/'kiss10.npy').read_bytes()
-    if saved == dict(hashes, **{'kiss10.npy':hashlib.sha256(raw).hexdigest()}):
-        put(data/'kiss10.npy',raw)
-        put(data/'inputs10.json',(cache/'inputs10.json').read_bytes())
-        print('Reused sequence 10 poses',flush=True)
+if (cache/f'inputs{seq}.json').exists() and (cache/f'kiss{seq}.npy').exists():
+    saved = json.loads((cache/f'inputs{seq}.json').read_text())
+    raw = (cache/f'kiss{seq}.npy').read_bytes()
+    if saved == dict(hashes, **{f'kiss{seq}.npy':hashlib.sha256(raw).hexdigest()}):
+        put(data/f'kiss{seq}.npy',raw)
+        put(data/f'inputs{seq}.json',(cache/f'inputs{seq}.json').read_bytes())
+        print(f'Reused sequence {seq} poses',flush=True)
         sys.exit(0)
 poses = []
 for i, name in enumerate(names):
@@ -85,9 +88,9 @@ if not (np.isfinite(p).all() and np.allclose(p[0],np.eye(4),atol=1e-4)
         and np.allclose(r.transpose(0,2,1)@r,np.eye(3),atol=1e-4)
         and np.allclose(np.linalg.det(r),1,atol=1e-4) and np.allclose(p[:,3],[0,0,0,1])):
     raise ValueError('Invalid KISS trajectory')
-np.save(data/'kiss10.npy',p,allow_pickle=False)
-hashes['kiss10.npy'] = hashlib.sha256((data/'kiss10.npy').read_bytes()).hexdigest()
-for name, raw in [('kiss10.npy',(data/'kiss10.npy').read_bytes()),
-                  ('inputs10.json',json.dumps(hashes,sort_keys=True).encode())]:
+np.save(data/f'kiss{seq}.npy',p,allow_pickle=False)
+hashes[f'kiss{seq}.npy'] = hashlib.sha256((data/f'kiss{seq}.npy').read_bytes()).hexdigest()
+for name, raw in [(f'kiss{seq}.npy',(data/f'kiss{seq}.npy').read_bytes()),
+                  (f'inputs{seq}.json',json.dumps(hashes,sort_keys=True).encode())]:
     put(cache/name,raw)
     put(data/name,raw)

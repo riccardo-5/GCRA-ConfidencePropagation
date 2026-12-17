@@ -85,6 +85,10 @@ print(torch.__version__,torch.version.cuda,torch.cuda.get_device_name())
 assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
 """)
     independent = os.environ.get('GCRA_SEQ10') == '1'
+    compare = os.environ.get('GCRA_COMPARE','')
+    sequence = compare or '10'
+    if sequence not in ('09','10'):
+        raise ValueError(sequence)
     if independent:
         if sha(drive/'epoch=99-step=12499.ckpt') != '752ed814827ad1a80370a0904d80e24f935721f85fe8843501db569b08219910':
             raise ValueError('Different source checkpoint')
@@ -96,8 +100,8 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
             run(py,'-m','pip','install','--target',deps,'--upgrade','numpy==1.26.4',
                 'kiss-icp==1.2.3','remotezip==0.12.3')
             (deps/'.ready').touch()
-        subprocess.run([py,'-u',scripts/'stage10.py',work/'sequences/10',
-                        drive/'verified_dataset/sequences/10',labels],cwd=work,
+        subprocess.run([py,'-u',scripts/'stage10.py',work/'sequences'/sequence,
+                        drive/'verified_dataset/sequences'/sequence,labels],cwd=work,
                        env=dict(os.environ,PYTHONPATH=str(deps)),check=True)
     else:
         stage()
@@ -270,8 +274,8 @@ print(f'Converted checkpoint: {len(state)} named tensors', flush=True)
     if os.environ.get('GCRA_FUSION08') == '1':
         out = out / 'fusion_v1'
     if independent:
-        out=out/'seq10'
-    run(py,'-u',scripts/'gpu08.py',work/'sequences/10' if independent else data,work/'suma.txt',weights,out)
+        out=out/('compare'+compare if compare else 'seq10')
+    run(py,'-u',scripts/'gpu08.py',work/'sequences'/sequence if independent else data,work/'suma.txt',weights,out)
     result=json.loads((out/'results.json').read_text())
     if not result['complete']:
         raise RuntimeError('Partial run')
