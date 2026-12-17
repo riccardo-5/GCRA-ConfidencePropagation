@@ -87,15 +87,19 @@ def publish():
     body = f'### {title} · sequence 08 · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
     if len(body) > 65000:
         raise ValueError('Summary too long')
+    failures = []
     for secret in ('GCRA_PR_TOKEN', 'GITHUB_TOKEN'):
         try:
-            token = userdata.get(secret)
-        except Exception:
+            token = userdata.get(secret).strip()
+        except Exception as exc:
+            failures.append(f'{secret}: {type(exc).__name__}')
             continue
         if token:
             break
+        failures.append(f'{secret}: empty')
     else:
-        print('Drive only. Enable GCRA_PR_TOKEN or GITHUB_TOKEN in Colab Secrets.')
+        print('Drive only.', ', '.join(failures))
+        print(f"Retry from Colab with --publish-only {rev}" + (' --ablation08' if args.ablation08 else ''))
         return
     response = requests.post(
         'https://api.github.com/repos/riccardo-5/GCRA-ConfidencePropagation/issues/1/comments',
