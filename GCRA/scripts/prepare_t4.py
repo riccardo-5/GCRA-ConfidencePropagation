@@ -220,7 +220,12 @@ class CheckpointUnpickler(pickle.Unpickler):
 checkpoint_pickle=types.ModuleType('gcra_checkpoint_pickle')
 checkpoint_pickle.Unpickler=CheckpointUnpickler
 checkpoint_pickle.load=pickle.load
-obj=torch.load(sys.argv[1], map_location='cpu', pickle_module=checkpoint_pickle)
+# PyTorch 1.13.1 replaces a supplied pickle_module with the default
+# in torch.load. Its ZIP loader accepts the resolver directly.
+if torch.__version__.split('+', 1)[0] != '1.13.1':
+    raise RuntimeError(f'Legacy checkpoint converter expects PyTorch 1.13.1, got {torch.__version__}')
+with torch.serialization._open_zipfile_reader(sys.argv[1]) as archive:
+    obj=torch.serialization._load(archive, 'cpu', checkpoint_pickle, encoding='utf-8')
 state=obj.get('state_dict', obj) if isinstance(obj, dict) else None
 if not isinstance(state, dict) or not state or not all(
     isinstance(key, str) and torch.is_tensor(value) for key, value in state.items()
