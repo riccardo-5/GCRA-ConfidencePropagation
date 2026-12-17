@@ -119,19 +119,44 @@ assert torch.version.cuda=='11.7' and torch.cuda.get_device_capability()==(7,5)
         file=work/'me.tar.gz'
         download('https://files.pythonhosted.org/packages/source/M/MinkowskiEngine/MinkowskiEngine-0.5.4.tar.gz',
                  file,'b1879c00d0b0b1d30ba622cce239886a7e3c78ee9da1064cdfe2f64c2ab15f94')
-        run('tar','-xf',file)
         src=work/'MinkowskiEngine-0.5.4'
-        for f in (src/'src').glob('*.cu'):
-            f.write_text('#include <limits>\n#include <thrust/execution_policy.h>\n#include <thrust/remove.h>\n'+f.read_text())
-        # PyTorch 1.13 CUDAUtils uses at::Tensor inline. Load its full
-        # definition before CUDAUtils in both SpMM translation paths.
+        if not (src/'setup.py').is_file():
+            run('tar','-xf',file)
+        # Keep timestamps of unchanged sources so Ninja can reuse object files.
+        def update_source(path, new_code, old_code):
+            if new_code != old_code:
+                path.write_text(new_code)
+
+        headers='#include <limits>\n#include <thrust/execution_policy.h>\n#include <thrust/remove.h>\n'
+        for source in (src/'src').glob('*.cu'):
+            code=source.read_text()
+            if not code.startswith(headers):
+                source.write_text(headers+code)
+        # PyTorch 1.13 needs the complete Tensor type before CUDAUtils.
         for name in ('spmm.cu', 'spmm.cuh'):
             source=src/'src'/name
             code=source.read_text()
             include='#include <ATen/cuda/CUDAUtils.h>'
-            source.write_text(code.replace(include, '#include <ATen/core/Tensor.h>\n'+include, 1))
+            tensor_include='#include <ATen/core/Tensor.h>\n'+include
+            if tensor_include not in code:
+                update_source(source, code.replace(include, tensor_include, 1), code)
+        # Upstream NVIDIA/MinkowskiEngine#414: bind equality explicitly.
+        source=src/'pybind/extern.hpp'
+        code=source.read_text()
+        equality=('      .def("__eq__", [](const minkowski::CoordinateMapKey &left,\n'
+                  '                        const minkowski::CoordinateMapKey &right) {\n'
+                  '        return left == right;\n'
+                  '      }, py::is_operator());')
+        if equality not in code:
+            original='      .def(py::self == py::self);'
+            if code.count(original) != 1:
+                raise RuntimeError('Unexpected CoordinateMapKey equality binding')
+            source.write_text(code.replace(original, equality, 1))
         setup=src/'setup.py'
-        setup.write_text(setup.read_text().replace('"-O3"','"-O1"'))
+        code=setup.read_text()
+        # The upstream setup otherwise deletes Ninja's incremental build state.
+        updated=code.replace('"-O3"', '"-O1"').replace('run_command("rm", "-rf", "build")\n', '', 1)
+        update_source(setup, updated, code)
         run(py,'setup.py','bdist_wheel','--blas=openblas','--force_cuda',cwd=src)
         wheel=next((src/'dist').glob('*.whl'))
     run(py,'-m','pip','install','--no-deps','--force-reinstall',wheel)
