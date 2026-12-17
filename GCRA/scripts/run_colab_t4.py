@@ -4,47 +4,92 @@ from pathlib import Path
 from google.colab import drive
 drive.mount('/content/drive')
 scripts=Path(__file__).resolve().parent
-rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=scripts,text=True).strip()
-out=Path('/content/drive/MyDrive/GCRA/gpu_runs')/rev
-out.mkdir(exist_ok=True,parents=True)
-log=out/(datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.log')
-print('GCRA',rev,log,flush=True)
-with log.open('w') as stream:
-    proc=subprocess.Popen([sys.executable,'-u',str(scripts/'prepare_t4.py')],
-                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
-    try:
-        for line in proc.stdout:
-            print(line,end='',flush=True)
-            stream.write(line)
-            stream.flush()
-    finally:
-        if proc.poll() is None and sys.exc_info()[0] is not None:
-            proc.terminate()
-    rc=proc.wait()
-if rc:
-    raise RuntimeError(f'GCRA stopped (exit {rc}). Log: {log}')
-report=json.loads((out/'results.json').read_text())
-assert report['complete'] and report['frames']==200
-# Optional access explicitly enabled by granting this notebook the named secret.
+import argparse
+import hashlib
+import re
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--publish-only', metavar='RUN_SHA')
+args = parser.parse_args()
+rev = args.publish_only or subprocess.check_output(
+    ['git', 'rev-parse', 'HEAD'], cwd=scripts, text=True).strip()
+if not re.fullmatch('[0-9a-f]{40}', rev):
+    raise ValueError('Expected a full run commit SHA')
+out = Path('/content/drive/MyDrive/GCRA/gpu_runs') / rev
+if args.publish_only is None:
+    out.mkdir(exist_ok=True,parents=True)
+    log=out/(datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.log')
+    print('GCRA',rev,log,flush=True)
+    with log.open('w') as stream:
+        proc=subprocess.Popen([sys.executable,'-u',str(scripts/'prepare_t4.py')],
+                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace')
+        try:
+            for line in proc.stdout:
+                print(line,end='',flush=True)
+                stream.write(line)
+                stream.flush()
+        finally:
+            if proc.poll() is None and sys.exc_info()[0] is not None:
+                proc.terminate()
+        rc=proc.wait()
+    if rc:
+        raise RuntimeError(f'GCRA stopped (exit {rc}). Log: {log}')
+
+report = json.loads((out / 'results.json').read_text())
+manifest = json.loads((out / 'manifest.json').read_text())
+if manifest['commit'] != rev or report['complete'] is not True or report['frames'] != 200:
+    raise ValueError('Run revision mismatch or incomplete results')
+
+
 def publish():
     from google.colab import userdata
     import requests
-    try:
-        token=userdata.get('GCRA_PR_TOKEN')
-    except Exception:
-        print('No GCRA_PR_TOKEN. Results remain on Drive.')
+
+    fields = ['points', 'miou', 'accuracy', 'coverage', 'pseudo_accuracy',
+              'mean_confidence', 'ece15', 'iou']
+    regions = {'all', 'far', 'transferred', 'transferred_far',
+               'common', 'common_far', 'common_pose', 'common_pose_far'}
+    rows = {}
+    for key, row in sorted(report['metrics'].items()):
+        _, region = key.split('/')
+        if region not in regions and not region.startswith('before_'):
+            continue
+        if not re.fullmatch(r'[a-z0-9_.]+/[a-z0-9_.]+', key):
+            raise ValueError('Unexpected metric name')
+        values = [row.get(field) for field in fields]
+        for value in values:
+            numbers = value if isinstance(value, list) else [value]
+            if any(x is not None and type(x) not in (int, float) for x in numbers):
+                raise ValueError('Only numeric metrics can be published')
+        rows[key] = values
+    if rows['source/all'][0] != 23358158:
+        raise ValueError('Unexpected point count')
+    payload = json.dumps(dict(columns=fields, rows=rows), separators=(',', ':'), allow_nan=False)
+    marker = out / ('published-' + hashlib.sha256(payload.encode()).hexdigest() + '.txt')
+    if marker.exists():
+        print('Already published', marker.read_text())
         return
-    if not token:
-        return
-    rows={key:val for key,val in report['metrics'].items()
-          if key.split('/')[-1] in ('all','far','transferred','common_pose','common_pose_far')}
-    body='### GCRA Colab · 200 scans · sequence 08\nCommit: '+rev+'\n```json\n'+json.dumps(rows)+'\n```'
-    if len(body)>65000:
+    body = f'### GCRA Colab · sequence 08 · 200 scans\nCommit: {rev}\n```json\n{payload}\n```'
+    if len(body) > 65000:
         raise ValueError('Summary too long')
-    if not (out/'published.txt').exists():
-        response=requests.post('https://api.github.com/repos/riccardo-5/GCRA-ConfidencePropagation/issues/1/comments',
-                headers={'Authorization':'Bearer '+token},json={'body':body},timeout=30)
-        response.raise_for_status()
-        (out/'published.txt').write_text(response.json()['html_url'])
-        print('Published',response.json()['html_url'])
+    for secret in ('GCRA_PR_TOKEN', 'GITHUB_TOKEN'):
+        try:
+            token = userdata.get(secret)
+        except Exception:
+            continue
+        if token:
+            break
+    else:
+        print('Drive only. Enable GCRA_PR_TOKEN or GITHUB_TOKEN in Colab Secrets.')
+        return
+    response = requests.post(
+        'https://api.github.com/repos/riccardo-5/GCRA-ConfidencePropagation/issues/1/comments',
+        headers={'Authorization': 'Bearer ' + token}, json={'body': body}, timeout=30)
+    if response.status_code != 201:
+        raise RuntimeError(f'GitHub HTTP {response.status_code}. Check {secret} and PR write access.')
+    url = response.json()['html_url']
+    marker.write_text(url)
+    print('Published', url)
+
+
 publish()
