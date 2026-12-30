@@ -137,3 +137,7 @@ their point counts. Sequence-average mIoU/ECE is descriptive only;
 pooled metrics cannot be reconstructed from these aggregate ratios
 without underlying confusion matrices and bin counts. No timing or 3D
 visualization is claimed here; those are the next experimental tasks.
+
+## Phase B: provenance and bibliography
+
+See [checkpoint provenance and limitations](provenance/README.md), [machine-readable evidence](provenance/evidence.json), and [verified BibTeX references](provenance/references.bib). The CPU-only [checkpoint audit](provenance/audit_checkpoint.py) checks Drive manifests against the cached files without unpickling weights or rerunning inference. External training lineage is not yet certified. GCRA evaluates 17 raw label IDs that GIPSO excludes; see the provenance note for the exact differences.

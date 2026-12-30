@@ -1,0 +1,283 @@
+{
+  "audit_date": "2026-12-30",
+  "repository": "riccardo-5/GCRA-ConfidencePropagation",
+  "inspected_head": "0a64df186362becdea842166a11521f0a70641fc",
+  "upstream_repository": "saltoricristiano/gipso-sfouda",
+  "upstream_blobs": {
+    "README.md": "07370dd5499a466bb6859ccf228cdb8fc19bc137",
+    "configs/source/synth4dkitti_source.yaml": "2042bc3453c94e57510ab020704184aa0d31eef6",
+    "models/minkunet.py": "4c88e96744a73383f639d10070c8da9f378294b3",
+    "models/resnet.py": "3d09dff387bb38e19f04422edb79e65126fdcddd",
+    "utils/_resources/semantic-kitti.yaml": "b44014069fb9f193200f2a74e19cde6ee5590e97",
+    "LICENSE": "0677fc5932dd218484a830d39d4feb9d15a70847"
+  },
+  "upstream_adaptation_blob": "08b4d0fdadfd9561d8dec781d197a877303b421d",
+  "project_blobs": {
+    "GCRA/README.md": "834aeebeba371cc573bf42868009f3206738b423",
+    "GCRA/LICENSE": "93048416974d2385b96783ac106c0b36d4ba8edf",
+    "GCRA/models/minkunet.py": "9ab4ca9baa3484f79eee8f59bd49e78ba51db5e7",
+    "GCRA/models/resnet.py": "3d09dff387bb38e19f04422edb79e65126fdcddd",
+    "GCRA/utils/_resources/semantic-kitti.yaml": "0e2a304bdea7f08af964d51ddc539514908fa208"
+  },
+  "historical_commits": [
+    {
+      "ref": "d1f46c48811c047588be436f370ec3e29ab83f65",
+      "files": {
+        "GCRA/configs/adaptation/temporal_tta_synth4d2kitti.yaml": {
+          "sha": "2fdc169243f7130ac9ecc9d0172e1ebc9ff7d51f",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/gpu08.py": {
+          "sha": "cc5261b73dbad24e82eb6fd4a19ecc21d3180472",
+          "expected_hash_guard": false,
+          "weight_digest_record": true
+        },
+        "GCRA/utils/_resources/semantic-kitti.yaml": {
+          "sha": "0e2a304bdea7f08af964d51ddc539514908fa208",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/prepare_t4.py": {
+          "sha": "bd17b34c30bc644a0e5a110bb1c32c5bfdf94440",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        }
+      }
+    },
+    {
+      "ref": "e0258796193e1c262d127df1c74ae39e13d7a496",
+      "files": {
+        "GCRA/configs/adaptation/temporal_tta_synth4d2kitti.yaml": {
+          "sha": "2fdc169243f7130ac9ecc9d0172e1ebc9ff7d51f",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/utils/_resources/semantic-kitti.yaml": {
+          "sha": "0e2a304bdea7f08af964d51ddc539514908fa208",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/gpu08.py": {
+          "sha": "d2b5230c3bb70dd9c581c52d313ef3325080ddde",
+          "expected_hash_guard": false,
+          "weight_digest_record": true
+        },
+        "GCRA/scripts/prepare_t4.py": {
+          "sha": "fcc018e9723768f0f9e7199256fad6c1bbae3ba6",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        }
+      }
+    },
+    {
+      "ref": "5371f330874541fc94ea6eb892fea20a82b080b2",
+      "files": {
+        "GCRA/utils/_resources/semantic-kitti.yaml": {
+          "sha": "0e2a304bdea7f08af964d51ddc539514908fa208",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/prepare_t4.py": {
+          "sha": "fc3587c4a1735d22c4f7f7deb0642aa5183f1178",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/configs/adaptation/temporal_tta_synth4d2kitti.yaml": {
+          "sha": "2fdc169243f7130ac9ecc9d0172e1ebc9ff7d51f",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/gpu08.py": {
+          "sha": "0c32ac9c84240e0044a4a4d0048e39aa42dce9e2",
+          "expected_hash_guard": false,
+          "weight_digest_record": true
+        }
+      }
+    },
+    {
+      "ref": "5d53d76658cb1dbbc6abd9eda61fed3a67910fa8",
+      "files": {
+        "GCRA/configs/adaptation/temporal_tta_synth4d2kitti.yaml": {
+          "sha": "2fdc169243f7130ac9ecc9d0172e1ebc9ff7d51f",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/utils/_resources/semantic-kitti.yaml": {
+          "sha": "0e2a304bdea7f08af964d51ddc539514908fa208",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/prepare_t4.py": {
+          "sha": "f83c075db56a6d68c85c6749b21cd0f573c4a1d2",
+          "expected_hash_guard": true,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/gpu08.py": {
+          "sha": "e7a2893af6f912ebc04096f16f6c9f33e90c2a85",
+          "expected_hash_guard": false,
+          "weight_digest_record": true
+        }
+      }
+    },
+    {
+      "ref": "9f7575e089c45b7a861f71dff1a109bd7da0fde5",
+      "files": {
+        "GCRA/scripts/prepare_t4.py": {
+          "sha": "5908f52d027dbc54ce494be598fdc8149a4e620c",
+          "expected_hash_guard": true,
+          "weight_digest_record": false
+        },
+        "GCRA/utils/_resources/semantic-kitti.yaml": {
+          "sha": "0e2a304bdea7f08af964d51ddc539514908fa208",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/configs/adaptation/temporal_tta_synth4d2kitti.yaml": {
+          "sha": "2fdc169243f7130ac9ecc9d0172e1ebc9ff7d51f",
+          "expected_hash_guard": false,
+          "weight_digest_record": false
+        },
+        "GCRA/scripts/gpu08.py": {
+          "sha": "5231e15f32d2ffa924cdbf067d108d03eb23ff57",
+          "expected_hash_guard": false,
+          "weight_digest_record": true
+        }
+      }
+    }
+  ],
+  "labels": {
+    "compared": 34,
+    "different": 17,
+    "changes": [
+      {
+        "raw_id": 11,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 13,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 15,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 16,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 18,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 20,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 31,
+        "gipso": -1,
+        "gcra": 1
+      },
+      {
+        "raw_id": 32,
+        "gipso": -1,
+        "gcra": 1
+      },
+      {
+        "raw_id": 49,
+        "gipso": -1,
+        "gcra": 4
+      },
+      {
+        "raw_id": 52,
+        "gipso": -1,
+        "gcra": 5
+      },
+      {
+        "raw_id": 99,
+        "gipso": -1,
+        "gcra": 5
+      },
+      {
+        "raw_id": 253,
+        "gipso": -1,
+        "gcra": 1
+      },
+      {
+        "raw_id": 255,
+        "gipso": -1,
+        "gcra": 1
+      },
+      {
+        "raw_id": 256,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 257,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 258,
+        "gipso": -1,
+        "gcra": 0
+      },
+      {
+        "raw_id": 259,
+        "gipso": -1,
+        "gcra": 0
+      }
+    ]
+  },
+  "source_checkpoint": {
+    "name": "epoch=99-step=12499.ckpt",
+    "expected_original_sha256": "752ed814827ad1a80370a0904d80e24f935721f85fe8843501db569b08219910",
+    "expected_hash_source": "prepare_t4.py guard in independent runs and earlier notebook log cache filename",
+    "upstream_byte_identity": "unverified",
+    "converted_sha256": "not present in PR aggregate payloads",
+    "training_split": "unverified"
+  },
+  "links": {
+    "project_weights": "https://drive.google.com/file/d/1SLqlp7gfrpSmORewHxCt_bns1ptZgMCv/view?usp=sharing",
+    "gipso_weights": "https://drive.google.com/file/d/1gT6KN1pYWj800qX54jAjWl5VGrHs8Owc/view?usp=sharing",
+    "gipso_splits": "https://drive.google.com/file/d/1haUPeRCM3ZB_zYrRZgxVQ7gaS-jM9rAj/view?usp=sharing"
+  },
+  "semantic_kitti_official_split": {
+    "train": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      9,
+      10
+    ],
+    "valid": [
+      8
+    ],
+    "test": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ]
+  }
+}
