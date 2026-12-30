@@ -12,9 +12,9 @@ RUNS = [
     ("7809161754", "d1f46c48811c047588be436f370ec3e29ab83f65", ""),
     ("7810266168", "e0258796193e1c262d127df1c74ae39e13d7a496", "target_gates_v1"),
     ("7811100109", "5371f330874541fc94ea6eb892fea20a82b080b2", "fusion_v1"),
-    ("7811614486", "5d53d76658cb1dbbc6abd9eda61fed3a67910fa8", "seq10"),
-    ("7812075227", "9f7575e089c45b7a861f71dff1a109bd7da0fde5", "compare09"),
-    ("7812245740", "9f7575e089c45b7a861f71dff1a109bd7da0fde5", "compare10"),
+    ("7811614486", "5d53d76658cb1dbbc6abd9eda61fed3a67910fa8", "fusion_v1/seq10"),
+    ("7812075227", "9f7575e089c45b7a861f71dff1a109bd7da0fde5", "fusion_v1/compare09"),
+    ("7812245740", "9f7575e089c45b7a861f71dff1a109bd7da0fde5", "fusion_v1/compare10"),
 ]
 
 

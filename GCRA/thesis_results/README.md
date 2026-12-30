@@ -141,3 +141,7 @@ visualization is claimed here; those are the next experimental tasks.
 ## Phase B: provenance and bibliography
 
 See [checkpoint provenance and limitations](provenance/README.md), [machine-readable evidence](provenance/evidence.json), and [verified BibTeX references](provenance/references.bib). The CPU-only [checkpoint audit](provenance/audit_checkpoint.py) checks Drive manifests against the cached files without unpickling weights or rerunning inference. External training lineage is not yet certified. GCRA evaluates 17 raw label IDs that GIPSO excludes; see the provenance note for the exact differences.
+
+## Phase C: qualitative and timing protocol
+
+See [Phase C README](phase_c/README.md). Run the pinned Colab entry point [run_colab.py](phase_c/run_colab.py) to audit checkpoint identity, reproduce selected archived frames and measure runtime. Outputs are isolated on Drive; only aggregate results can be published to PR #1. The audit paths for 09/10 were corrected to include `fusion_v1/`. No baseline changes or additional training.
