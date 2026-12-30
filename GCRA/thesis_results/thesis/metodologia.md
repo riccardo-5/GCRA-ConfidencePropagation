@@ -342,9 +342,13 @@ Source, Fixed, Geometry e le mappe di correzioni/danni rispetto a
 Source e Fixed (vista dall'alto, limiti ±60 m). Le metriche si
 riferiscono a tutti i punti validi, non solo alla finestra visibile.
 
-L'interpretazione spaziale delle quattro immagini va completata dopo
-la loro ispezione; si evitano attribuzioni a classi o oggetti dinamici
-senza riscontro visivo. I limiti principali sono la copertura
+La [revisione qualitativa dei quattro PNG](revisione_qualitativa.md)
+conferma i saldi pubblicati e individua modifiche concentrate localmente,
+anche ai bordi delle regioni semantiche. Nel frame 10/176 Geometry
+migliora Fixed ma peggiora Source; nei frame 09/174 e 10/060 il confronto
+ha segno opposto. Le proiezioni dall'alto non permettono di attribuire
+gli errori con certezza a uno specifico meccanismo geometrico o dinamico.
+I limiti principali sono la copertura
 parziale delle sequenze, l'assenza di verifica dello split storico
 del checkpoint, l'errore residuo delle corrispondenze, il pairing
 ancorato a KITTI e la mancanza di intervalli di incertezza/statistical

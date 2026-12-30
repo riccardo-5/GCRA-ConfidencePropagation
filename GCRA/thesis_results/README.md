@@ -148,4 +148,8 @@ See [Phase C README](phase_c/README.md). Run the pinned Colab entry point [run_c
 
 ## Phase C and thesis draft
 
-See [Phase C archived aggregate and analysis](phase_c/results/README.md), [methodology draft (Italian)](thesis/metodologia.md) and [qualitative review sheet](thesis/revisione_qualitativa.md). The internal checkpoint audit and sampled reproducibility checks are now complete; upstream identity, training membership and visual inspection of the four Drive panels remain open. No experiment parameters were changed.
+See [Phase C archived aggregate and analysis](phase_c/results/README.md), [methodology draft (Italian)](thesis/metodologia.md) and [qualitative review sheet](thesis/revisione_qualitativa.md). The internal checkpoint audit and sampled reproducibility checks are now complete; upstream identity and training membership remain open. The four author-provided PNG panels have now been visually inspected and their displayed aggregate counts reconciled with Phase C. See the qualitative review for findings, captions and layout limitations. No experiment parameters were changed.
+
+## Thesis results and discussion
+
+See [the Italian results and discussion chapter](thesis/risultati_discussione.md) for the frozen numerical comparisons, local/global calibration trade-offs, pose comparison, qualitative findings, timing and limitations. No new experiments or parameter changes.
