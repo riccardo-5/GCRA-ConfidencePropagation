@@ -65,6 +65,8 @@ def stage():
 
 
 def prepare():
+    if os.environ.get('GCRA_ABLATION08') == '1':
+        raise ValueError('Historical TTA ablations require their original pinned commit')
     work.mkdir(exist_ok=True)
     cache.mkdir(exist_ok=True)
     run('nvidia-smi','--query-gpu=name,memory.free','--format=csv')
@@ -197,7 +199,7 @@ print('Sparse CUDA convolution OK')
 """)
     if wheel.parent!=wheels:
         persist(wheel,wheels/wheel.name)
-    run(py,'-m','unittest','test_reliability_fixes',cwd=scripts.parent)
+    run(py,'-m','unittest','test_reliability_fixes','test_single_view',cwd=scripts.parent)
     run(py,'test_pipeline_sanity.py',cwd=scripts.parent)
     run(py,'-m','unittest','test_metrics08',cwd=scripts)
     original=drive/'epoch=99-step=12499.ckpt'
@@ -269,10 +271,7 @@ print(f'Converted checkpoint: {len(state)} named tensors', flush=True)
         persist(work/'converted.ckpt',weights)
     rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=scripts,text=True).strip()
     out=drive/'gpu_runs'/rev
-    if os.environ.get('GCRA_ABLATION08') == '1':
-        out = out / 'target_gates_v1'
-    if os.environ.get('GCRA_FUSION08') == '1':
-        out = out / 'fusion_v1'
+    out = out / 'fusion_v1'
     if independent:
         out=out/('compare'+compare if compare else 'seq10')
     run(py,'-u',scripts/'gpu08.py',work/'sequences'/sequence if independent else data,work/'suma.txt',weights,out)

@@ -24,7 +24,7 @@ except ImportError:
     ME = None
 
 from utils.losses import SoftDICELoss
-from utils.tta_wrapper import MinkowskiTTAWrapper, clean_checkpoint_state_dict
+from legacy.tta_wrapper import MinkowskiTTAWrapper, clean_checkpoint_state_dict
 from utils.confidence_transfer import propagate_near_to_far_confidence
 
 try:

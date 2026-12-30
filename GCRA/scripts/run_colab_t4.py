@@ -17,6 +17,11 @@ modes.add_argument('--fusion08', action='store_true')
 modes.add_argument('--fusion10',action='store_true')
 modes.add_argument('--compare', choices=['09','10'])
 args = parser.parse_args()
+if args.ablation08 and args.publish_only is None:
+    parser.error('Multi-view ablations are archived; use the original pinned experiment commit.')
+# A new unqualified run now means the final sequence-08 protocol.
+if args.publish_only is None and not (args.fusion10 or args.compare):
+    args.fusion08 = True
 args.fusion10 = args.fusion10 or bool(args.compare)
 args.fusion08 = args.fusion08 or args.fusion10
 child_env = dict(os.environ, GCRA_COMPARE=args.compare or "", GCRA_SEQ10=str(int(args.fusion10)), GCRA_FUSION08=str(int(args.fusion08)), GCRA_ABLATION08='1' if args.ablation08 else '0')

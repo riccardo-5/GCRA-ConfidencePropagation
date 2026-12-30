@@ -14,9 +14,9 @@ try:
     import yaml
     import torch
     from remotezip import RemoteZip
-    from generate_pseudo_labels import load_model
+    from utils.model_loader import load_model
     from utils.datasets.kitti_paired import SemanticKITTIPairedDataset
-    from utils.tta_wrapper import MinkowskiTTAWrapper
+    from legacy.tta_wrapper import MinkowskiTTAWrapper
     from utils.confidence_transfer import propagate_near_to_far_confidence
     from collections import OrderedDict
     from tqdm import tqdm

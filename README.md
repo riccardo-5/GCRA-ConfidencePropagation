@@ -10,7 +10,7 @@ Geometry modulates the fusion weight using confidence and matching distance.
 KITTI and KISS-ICP are compared as alignment backends; temporal pairing
 remains KITTI-dependent. Earlier multiview test-time augmentation (TTA)
 and target-gate ablations are retained separately. The final protocol does
-not update model weights.
+not update model weights. Its inference module has no multi-view augmentation or aggregation.
 
 ## Thesis and results
 
@@ -34,7 +34,8 @@ absolute pose accuracy.
 |---|---|
 | `GCRA/models/`, `GCRA/utils/` | Sparse model, geometry, datasets and inference utilities |
 | `GCRA/configs/` | Original and experimental configuration files |
-| `GCRA/scripts/` | Colab preparation, pose audits and frozen experiment drivers |
+| `GCRA/scripts/` | Colab preparation, pose audits and final single-view experiment drivers |
+| `GCRA/legacy/` | Historical multi-view implementation and ablation driver |
 | `GCRA/reports/` | CPU geometry, provenance and semantic correspondence audits |
 | `GCRA/thesis_results/` | Archived original reports, canonical CSVs, plots, LaTeX and thesis text |
 | `cluster/` | Optional historical cluster build workflow |
@@ -60,6 +61,14 @@ cd GCRA
 python test_pipeline_sanity.py
 ```
 
+## Final single-view entry points
+
+- [`utils/single_view.py`](GCRA/utils/single_view.py): identity-only sparse inference and de-voxelization.
+- [`utils/model_loader.py`](GCRA/utils/model_loader.py): unchanged checkpoint loading and validation.
+- [`scripts/fusion08.py`](GCRA/scripts/fusion08.py): unchanged Fixed, Ratio and Geometry fusion.
+- [`temporal_confidence_synth4d2kitti.yaml`](GCRA/configs/adaptation/temporal_confidence_synth4d2kitti.yaml): inference-only configuration; all evaluated parameter values are retained.
+- [`scripts/run_colab_t4.py`](GCRA/scripts/run_colab_t4.py): default sequence 08 final fusion; `--compare 09` or `--compare 10` for pose comparison.
+
 ## Reproduce inference
 
 Use the pinned experimental commits listed in the [report index and protocol](GCRA/thesis_results/README.md)
@@ -71,9 +80,7 @@ under `MyDrive/GCRA/`. See [model weights](GCRA/README.md). Historical
 launchers may publish aggregates to the now-merged PR #1 when a token is
 configured; publication is not required for reproduction.
 
-The standalone `generate_pseudo_labels.py` and earlier Mean Teacher / TTA
-development configuration are preserved as research tooling; they are not
-the final frozen experiment protocol. The older 20-scan macOS fallback
+The standalone `generate_pseudo_labels.py` now uses single-view fixed-fusion inference; it is a development utility, not the final Geometry evaluation. The earlier Mean Teacher and multi-view implementation are historical only. See [legacy code and pinned experiments](GCRA/legacy/README.md). Historical reported metrics are not recomputed by this refactor. CPU identity-path tests do not establish equivalence of real CUDA inference; the sampled Phase C controls can be rerun to check that separately. The older 20-scan macOS fallback
 sample and generated predictions are excluded from the current working tree
 because they are not evidence for the final results. They remain available
 in [the historical snapshot](https://github.com/riccardo-5/GCRA-ConfidencePropagation/tree/32f2d015eef208983730360e7cd3c177b0f83311).

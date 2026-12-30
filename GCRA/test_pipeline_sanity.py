@@ -17,7 +17,7 @@ except ImportError:
 from utils.datasets.kitti_paired import safe_sparse_quantize
 from utils.confidence_transfer import propagate_near_to_far_confidence
 from utils.collation import CollateTemporalPair
-from utils.tta_wrapper import MinkowskiTTAWrapper
+from utils.single_view import SingleViewInference
 
 
 def test_voxelization_inverse_map():
@@ -162,8 +162,8 @@ def test_torch_tensor_compatibility():
     print("  [PASSED] PyTorch Tensor operations and shapes verified.")
 
 
-def test_tta_wrapper():
-    print("\n[Test 4/5] Testing Test-Time Augmentation (TTA) multi-view aggregation...")
+def test_single_view_inference():
+    print("\n[Test 4/5] Testing single-view inference and devoxelization...")
     N = 150
     C = 7
     raw_coords = np.random.uniform(-15, 15, size=(N, 3)).astype(np.float32)
@@ -186,15 +186,15 @@ def test_tta_wrapper():
             pass
 
     mock = MockModel(out_classes=C)
-    tta = MinkowskiTTAWrapper(model=mock, voxel_size=0.1, num_views=4)
+    infer = SingleViewInference(model=mock, voxel_size=0.1)
 
-    mean_probs, conf = tta(raw_coords, raw_feats)
-    assert mean_probs.shape == (N, C), f"TTA prob shape mismatch: {mean_probs.shape}"
-    assert conf.shape == (N,), f"TTA conf shape mismatch: {conf.shape}"
+    mean_probs, conf = infer(raw_coords, raw_feats)
+    assert mean_probs.shape == (N, C), f"Single-view probability shape mismatch: {mean_probs.shape}"
+    assert conf.shape == (N,), f"Single-view confidence shape mismatch: {conf.shape}"
     if torch is not None and isinstance(mean_probs, torch.Tensor):
         mean_probs = mean_probs.detach().cpu().numpy()
     assert np.allclose(np.sum(mean_probs, axis=1), 1.0, atol=1e-4), "Probabilities must sum to 1.0"
-    print("  [PASSED] TTA Wrapper multi-view devoxelization and aggregation verified.")
+    print("  [PASSED] Single-view inference and devoxelization verified.")
 
 
 def test_collation():
@@ -239,13 +239,13 @@ def test_collation():
 
 if __name__ == '__main__':
     print("================================================================")
-    print(" Running Full Sanity Test Suite for Temporal TTA Pipeline")
+    print(" Running Full Sanity Test Suite for Temporal Confidence Transfer")
     print("================================================================")
     test_voxelization_inverse_map()
     test_ego_motion_and_confidence_propagation()
     test_torch_tensor_compatibility()
-    test_tta_wrapper()
+    test_single_view_inference()
     test_collation()
     print("\n================================================================")
-    print(" ALL 5/5 SANITY TESTS PASSED SUCCESSFULLY! ")
+    print(" ALL 5/5 SANITY TESTS PASSED SUCCESSFULLY! " if torch is not None else " 4 SANITY TESTS PASSED; PYTORCH TEST SKIPPED ")
     print("================================================================")
