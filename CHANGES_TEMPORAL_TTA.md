@@ -1,4 +1,6 @@
 # Spatio-Temporal Near-to-Far Confidence Propagation with Test-Time Augmentation (TTA)
+
+> **Historical development record.** The fallback sample and generated smoke-test predictions described here predate the final frozen GPU experiments. They have been removed from the current working tree, but are available in [the historical snapshot](https://github.com/riccardo-5/GCRA-ConfidencePropagation/tree/32f2d015eef208983730360e7cd3c177b0f83311). Do not treat fallback outputs as trained-model results. See the [consolidated thesis results](GCRA/thesis_results/README.md) for the final protocol and measured evidence.
 ## Architectural Refactoring & Implementation Report
 
 This document details all modifications, architectural designs, mathematical models, newly created modules, and test procedures implemented in the GCRA / cosmix-uda codebase.

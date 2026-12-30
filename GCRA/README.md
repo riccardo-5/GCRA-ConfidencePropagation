@@ -1,4 +1,6 @@
-# GCRA
+# GCRA — Model and experiment code
+
+See the [project overview](../README.md) and [thesis results](thesis_results/README.md) for the frozen pipeline, experiment provenance and reproduction instructions.
 
 
 ### Pretrained Weights

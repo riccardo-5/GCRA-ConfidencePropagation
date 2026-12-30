@@ -135,8 +135,7 @@ findings, with no uncertainty intervals or significance claims. Global
 and transferred regions overlap and should not be pooled by summing
 their point counts. Sequence-average mIoU/ECE is descriptive only;
 pooled metrics cannot be reconstructed from these aggregate ratios
-without underlying confusion matrices and bin counts. No timing or 3D
-visualization is claimed here; those are the next experimental tasks.
+without underlying confusion matrices and bin counts. Phase A alone does not establish timing or qualitative findings; see the archived Phase C results below.
 
 ## Phase B: provenance and bibliography
 
@@ -148,8 +147,8 @@ See [Phase C README](phase_c/README.md). Run the pinned Colab entry point [run_c
 
 ## Phase C and thesis draft
 
-See [Phase C archived aggregate and analysis](phase_c/results/README.md), [methodology draft (Italian)](thesis/metodologia.md) and [qualitative review sheet](thesis/revisione_qualitativa.md). The internal checkpoint audit and sampled reproducibility checks are now complete; upstream identity and training membership remain open. The four author-provided PNG panels have now been visually inspected and their displayed aggregate counts reconciled with Phase C. See the qualitative review for findings, captions and layout limitations. No experiment parameters were changed.
+See [Phase C archived aggregate and analysis](phase_c/results/README.md), [methodology draft](thesis/methodology.md) and [qualitative review sheet](thesis/qualitative_review.md). The internal checkpoint audit and sampled reproducibility checks are now complete; upstream identity and training membership remain open. The four author-provided PNG panels have now been visually inspected and their displayed aggregate counts reconciled with Phase C. See the qualitative review for findings, captions and layout limitations. No experiment parameters were changed.
 
 ## Thesis results and discussion
 
-See [the Italian results and discussion chapter](thesis/risultati_discussione.md) for the frozen numerical comparisons, local/global calibration trade-offs, pose comparison, qualitative findings, timing and limitations. No new experiments or parameter changes.
+See [the results and discussion chapter](thesis/results_discussion.md) for the frozen numerical comparisons, local/global calibration trade-offs, pose comparison, qualitative findings, timing and limitations. No new experiments or parameter changes.
