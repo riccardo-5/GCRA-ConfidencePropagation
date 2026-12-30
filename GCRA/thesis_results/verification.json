@@ -1,0 +1,77 @@
+{
+  "reports": [
+    {
+      "report_id": 7809161754,
+      "sequence": "08",
+      "stage": "baseline_tta",
+      "commit": "d1f46c48811c047588be436f370ec3e29ab83f65",
+      "url": "https://github.com/riccardo-5/GCRA-ConfidencePropagation/pull/1#issuecomment-7809161754",
+      "rows": 108,
+      "sha256": "ad5c46e56639a9723b5802d476eabcd4970adb656240b3ea7ee3875b9eb19a82"
+    },
+    {
+      "report_id": 7810266168,
+      "sequence": "08",
+      "stage": "target_gates",
+      "commit": "e0258796193e1c262d127df1c74ae39e13d7a496",
+      "url": "https://github.com/riccardo-5/GCRA-ConfidencePropagation/pull/1#issuecomment-7810266168",
+      "rows": 152,
+      "sha256": "bb19c1af4b56e8e12448ba31c35d508b62fe59dcd7db7ed29872bf2b8bc0e0b5"
+    },
+    {
+      "report_id": 7811100109,
+      "sequence": "08",
+      "stage": "final",
+      "commit": "5371f330874541fc94ea6eb892fea20a82b080b2",
+      "url": "https://github.com/riccardo-5/GCRA-ConfidencePropagation/pull/1#issuecomment-7811100109",
+      "rows": 12,
+      "sha256": "59e6326421c7b6fafea9748d36d5ba745453482538bde3a9bdd2e3ab636fa259"
+    },
+    {
+      "report_id": 7811614486,
+      "sequence": "10",
+      "stage": "reproduction",
+      "commit": "5d53d76658cb1dbbc6abd9eda61fed3a67910fa8",
+      "url": "https://github.com/riccardo-5/GCRA-ConfidencePropagation/pull/1#issuecomment-7811614486",
+      "rows": 12,
+      "sha256": "f2684384542f5c8a173139ad5f502bc1b145f4ff274be2069e27f9643b9ea768"
+    },
+    {
+      "report_id": 7812075227,
+      "sequence": "09",
+      "stage": "final",
+      "commit": "9f7575e089c45b7a861f71dff1a109bd7da0fde5",
+      "url": "https://github.com/riccardo-5/GCRA-ConfidencePropagation/pull/1#issuecomment-7812075227",
+      "rows": 32,
+      "sha256": "003f8c99d2d808eed427a1dae1758078f10ebe486d87b44f2552c33cc6e3f62d"
+    },
+    {
+      "report_id": 7812245740,
+      "sequence": "10",
+      "stage": "final",
+      "commit": "9f7575e089c45b7a861f71dff1a109bd7da0fde5",
+      "url": "https://github.com/riccardo-5/GCRA-ConfidencePropagation/pull/1#issuecomment-7812245740",
+      "rows": 32,
+      "sha256": "4d11abb7b105c0ea29097531dc62ae7ae1ee01b2c240fc8a3399ef0cc84221cd"
+    }
+  ],
+  "raw_rows": 348,
+  "final_rows": 72,
+  "ablation_rows": 256,
+  "alias_rows": 20,
+  "source_global_rows": 3,
+  "sequence10_matching_rows": 12,
+  "scans": 600,
+  "evaluated_points": 72311547,
+  "kiss_icp_transferred_points": 3845257,
+  "checks": [
+    "all raw rows indexed",
+    "scalar bounds and finite values",
+    "7-class mean IoU (5e-9 tolerance for rounded gate report)",
+    "identical global Source per pose",
+    "12/12 repeat rows equal",
+    "population consistency",
+    "CSV exact round trip"
+  ],
+  "scope": "Published aggregate metrics only; no new model inference."
+}

@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\caption{Global pose comparison on sequences 09 and 10 (\%); $\Delta$ is KISS-ICP minus KITTI in percentage points. Frame pairs are fixed using KITTI poses.}
+\label{tab:pose-comparison}
+\begin{tabular}{llrrrrr}
+\toprule
+Seq. & Method & KITTI mIoU & KISS mIoU & $\Delta$ (pp) & KITTI ECE & KISS ECE \\
+\midrule
+09 & Fixed & 39.149 & 39.146 & -0.003 & 11.806 & 11.786 \\
+09 & Ratio & 39.163 & 39.159 & -0.005 & 11.831 & 11.838 \\
+09 & Geometry & 38.963 & 39.014 & +0.051 & 11.730 & 11.727 \\
+10 & Fixed & 29.986 & 29.994 & +0.008 & 33.091 & 33.083 \\
+10 & Ratio & 29.986 & 29.992 & +0.006 & 32.412 & 32.406 \\
+10 & Geometry & 30.131 & 30.137 & +0.007 & 32.121 & 32.119 \\
+\bottomrule
+\end{tabular}
+\end{table}
