@@ -145,3 +145,7 @@ See [checkpoint provenance and limitations](provenance/README.md), [machine-read
 ## Phase C: qualitative and timing protocol
 
 See [Phase C README](phase_c/README.md). Run the pinned Colab entry point [run_colab.py](phase_c/run_colab.py) to audit checkpoint identity, reproduce selected archived frames and measure runtime. Outputs are isolated on Drive; only aggregate results can be published to PR #1. The audit paths for 09/10 were corrected to include `fusion_v1/`. No baseline changes or additional training.
+
+## Phase C and thesis draft
+
+See [Phase C archived aggregate and analysis](phase_c/results/README.md), [methodology draft (Italian)](thesis/metodologia.md) and [qualitative review sheet](thesis/revisione_qualitativa.md). The internal checkpoint audit and sampled reproducibility checks are now complete; upstream identity, training membership and visual inspection of the four Drive panels remain open. No experiment parameters were changed.
