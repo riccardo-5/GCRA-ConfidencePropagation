@@ -1,6 +1,7 @@
 """Phase C GPU worker. Reference fusion is imported unchanged."""
 import contextlib
 import inspect
+import json
 import os
 import sys
 import time
