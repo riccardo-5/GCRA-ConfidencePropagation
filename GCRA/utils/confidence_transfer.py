@@ -127,7 +127,7 @@ def propagate_near_to_far_confidence(
 ):
     """
     Spatio-Temporal Near-to-Far Confidence Propagation.
-    Transfers calibrated high-confidence probability distributions from dense, close-range
+    Transfers high-confidence model probability distributions from dense, close-range
     points in frame (t - s) to sparse, distant points in frame t via SE(3) ego-motion projection
     and distance-validated k-Nearest Neighbors interpolation.
 
@@ -144,7 +144,7 @@ def propagate_near_to_far_confidence(
         knn_k: number of nearest neighbors
         max_nn_dist: maximum 3D distance (m) to validate geometric correspondence
         fusion_alpha: weight of transferred probability vs current prediction
-        handle_dynamic_icp: align moving vehicle centroids before KNN
+        handle_dynamic_icp: reserved; raises NotImplementedError because instance-level ICP is not implemented
         tau_pseudo: minimum confidence for final valid pseudo-labels
         ignore_label: label assigned to low-confidence points
         adaptive_alpha: weight alpha dynamically by confidence ratio
@@ -253,28 +253,13 @@ def propagate_near_to_far_confidence(
     probs_tgt_orig = probs_t[tgt_mask]
 
     # -------------------------------------------------------------
-    # Step 4 (Optional): Dynamic ICP / Centroid Alignment for Moving Objects
+    # Step 4 (Optional): Dynamic-object alignment is intentionally unavailable
     # -------------------------------------------------------------
     if handle_dynamic_icp:
-        # Align vehicle foreground class (class 0 in GCRA) if detected
-        if is_torch:
-            veh_src = torch.argmax(probs_src, dim=1) == 0
-            veh_tgt = torch.argmax(probs_tgt_orig, dim=1) == 0
-            if torch.sum(veh_src) >= 10 and torch.sum(veh_tgt) >= 10:
-                c_src = torch.mean(P_src_to_t[veh_src], dim=0)
-                c_tgt = torch.mean(Q_tgt[veh_tgt], dim=0)
-                shift = c_tgt - c_src
-                if torch.norm(shift) <= 3.0:
-                    P_src_to_t[veh_src] = P_src_to_t[veh_src] + shift
-        else:
-            veh_src = np.argmax(probs_src, axis=1) == 0
-            veh_tgt = np.argmax(probs_tgt_orig, axis=1) == 0
-            if np.sum(veh_src) >= 10 and np.sum(veh_tgt) >= 10:
-                c_src = np.mean(P_src_to_t[veh_src], axis=0)
-                c_tgt = np.mean(Q_tgt[veh_tgt], axis=0)
-                shift = c_tgt - c_src
-                if np.linalg.norm(shift) <= 3.0:
-                    P_src_to_t[veh_src] = P_src_to_t[veh_src] + shift
+        raise NotImplementedError(
+            "Dynamic-object ICP is not implemented. Set handle_dynamic_icp=False; "
+            "the previous centroid translation was not a valid instance-level ICP."
+        )
 
     # -------------------------------------------------------------
     # Step 5: 3D k-NN Search & Distance Validation Filter

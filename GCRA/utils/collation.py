@@ -215,6 +215,7 @@ class CollateTemporalPair:
         seq_ids = []
         frames_t = []
         frames_tm_s = []
+        temporal_pair_valid = []
 
         for b_idx, d in enumerate(list_data):
             coords_t = d["coordinates_t"]
@@ -259,6 +260,7 @@ class CollateTemporalPair:
             seq_ids.append(d["seq_id"])
             frames_t.append(d["frame_t"])
             frames_tm_s.append(d["frame_tm_s"])
+            temporal_pair_valid.append(bool(d.get("temporal_pair_valid", False)))
 
         if torch is not None and isinstance(list_coords_t[0], torch.Tensor):
             batched_coords_t = torch.cat(list_coords_t, dim=0)
@@ -315,5 +317,6 @@ class CollateTemporalPair:
             "seq_id": seq_ids,
             "frame_t": frames_t,
             "frame_tm_s": frames_tm_s,
+            "temporal_pair_valid": temporal_pair_valid,
         }
 

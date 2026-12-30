@@ -1,0 +1,49 @@
+Tr max abs 4.451994328746878e-14
+max clock residual ms 0.004976000001988723
+cam ms vs camera min median max [0. 0. 0.]
+lidar ms vs camera min median max [-6.155045  -4.8061555 -4.54317  ]
+imu ms vs camera min median max [-4.899269   0.0517705  4.935306 ]
+start ms vs camera min median max [-58.137522  -56.7531015 -56.441809 ]
+end ms vs camera min median max [45.827433 47.101896 47.607331]
+0 123389 intensities matched
+15 124057 intensities matched
+30 123401 intensities matched
+40 122026 intensities matched
+99 124664 intensities matched
+199 125353 intensities matched
+altitude change m [ 0.          8.78830719 16.9141922  13.23040009]
+z in initial lidar frame at 0,50,100,199
+KITTI [1.19679308e-10 9.18614692e+00 1.63438553e+01 8.20935646e+00]
+OXTS [-4.48485693e-12  9.17595829e+00  1.63415857e+01  8.22208877e+00]
+SuMa [ 7.39965034e-12  3.51162748e-01 -5.34480009e-01 -4.53208126e+00]
+KISS [ 0.          0.29496935 -0.55518537 -4.29527911]
+K-O median p95 max m deg [[0.03547633 0.00981014]
+ [0.06527563 0.11812139]
+ [0.07386854 0.15709744]]
+K-S median p95 max m deg [[1.03130602 0.51863152]
+ [8.56682991 0.96278657]
+ [8.77988988 1.84786469]]
+B-S median p95 max m deg [[0.06800412 0.43847289]
+ [0.12247507 0.94137893]
+ [0.31996699 1.80754927]]
+B-O median p95 max m deg [[1.03036549 0.16166164]
+ [8.61766689 0.32186145]
+ [8.84602361 0.39967012]]
+lag -3 KITTI-OXTS median m 3.183008074121749
+lag -2 KITTI-OXTS median m 2.157579299472822
+lag -1 KITTI-OXTS median m 1.0728344241745278
+lag 0 KITTI-OXTS median m 0.045465658306387505
+lag 1 KITTI-OXTS median m 1.0847990111129513
+lag 2 KITTI-OXTS median m 2.1861563109052295
+lag 3 KITTI-OXTS median m 3.3084904998993343
+raw road proxy 30 3170 [-1.64600003 -1.62800002 -1.60800004]
+raw road proxy 40 2806 [-1.76400006 -1.73399997 -1.71599996]
+OXTS 30-40 alt, horizontal velocity median, upward velocity median 1.822875976559999 1.012212523608246 1.6252457309171
+0 15 inliers, total, median px 19 29 0.679444524427602 24 38 0.6255718291233215
+z target from source: stereo, reverse inverted, KITTI, OXTS, SuMa, KISS [-0.2415 -0.4079 -2.7996 -2.7831 -0.2471 -0.2002]
+20 30 inliers, total, median px 109 121 0.48861247431332744 128 141 0.5121544601022292
+z target from source: stereo, reverse inverted, KITTI, OXTS, SuMa, KISS [-0.0281 -0.0283 -1.8844 -1.885  -0.0488 -0.0484]
+30 40 inliers, total, median px 135 151 0.3188626849271945 130 137 0.3174201349893557
+z target from source: stereo, reverse inverted, KITTI, OXTS, SuMa, KISS [ 5.1000e-03  5.0000e-04 -1.8430e+00 -1.8441e+00 -7.9000e-03  4.7000e-03]
+40 50 inliers, total, median px 97 113 0.33884015719490207 101 112 0.4208700497648651
+z target from source: stereo, reverse inverted, KITTI, OXTS, SuMa, KISS [ 0.0058  0.002  -1.8009 -1.804  -0.0024 -0.0055]

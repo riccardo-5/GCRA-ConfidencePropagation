@@ -173,9 +173,13 @@ def test_tta_wrapper():
     class MockModel:
         def __init__(self, out_classes=7):
             self.out_classes = out_classes
-        def __call__(self, vox_coords, vox_feats):
-            V = vox_coords.shape[0]
-            logits = np.zeros((V, self.out_classes), dtype=np.float32)
+        def __call__(self, sparse_or_coords, vox_feats=None):
+            features = sparse_or_coords.F if vox_feats is None else vox_feats
+            shape = (features.shape[0], self.out_classes)
+            if torch is not None and isinstance(features, torch.Tensor):
+                logits = features.new_zeros(shape)
+            else:
+                logits = np.zeros(shape, dtype=np.float32)
             logits[:, 0] = 3.0  # bias towards class 0
             return logits
         def eval(self):
@@ -187,6 +191,8 @@ def test_tta_wrapper():
     mean_probs, conf = tta(raw_coords, raw_feats)
     assert mean_probs.shape == (N, C), f"TTA prob shape mismatch: {mean_probs.shape}"
     assert conf.shape == (N,), f"TTA conf shape mismatch: {conf.shape}"
+    if torch is not None and isinstance(mean_probs, torch.Tensor):
+        mean_probs = mean_probs.detach().cpu().numpy()
     assert np.allclose(np.sum(mean_probs, axis=1), 1.0, atol=1e-4), "Probabilities must sum to 1.0"
     print("  [PASSED] TTA Wrapper multi-view devoxelization and aggregation verified.")
 
