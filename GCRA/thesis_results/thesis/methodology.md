@@ -351,7 +351,7 @@ not a demonstration of universal superiority.
   exact bibliographic identification via PDF/DOI.
 - [Configuration](../../configs/adaptation/temporal_tta_synth4d2kitti.yaml),
   [temporal selection and poses](../../utils/datasets/kitti_paired.py),
-  [TTA wrapper](../../utils/tta_wrapper.py),
+  [historical TTA wrapper](../../legacy/tta_wrapper.py), [current identity-only inference](../../utils/single_view.py),
   [final fusion variants](../../scripts/fusion08.py), [kNN](../../utils/confidence_transfer.py),
   [metrics](../../scripts/metrics08.py), [benchmark script](../../scripts/gpu08.py).
 - [Consolidated results](../README.md), [Phase C](../phase_c/results/README.md).

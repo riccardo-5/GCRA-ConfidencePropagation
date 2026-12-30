@@ -1,0 +1,38 @@
+# Frozen inference configuration; no multi-view or training options.
+model:
+  name: 'MinkUNet18'
+  in_feat_size: 1
+  out_classes: 7
+  drop_prob: 0.5
+
+dataset:
+  version: 'full'
+  name: 'SemanticKITTI'
+  dataset_path: 'data/SemanticKITTI/data/sequences'
+  split_path: null
+  target_path: ''
+  voxel_size: 0.05
+  num_pts: 50000
+  ignore_label: -1
+  validate_target: false
+  augment_data: false
+  max_time_window: 5
+  oracle_pts: 0
+  mapping_path: '_resources/semantic-kitti.yaml'
+
+temporal_transfer:
+  enabled: true
+  frame_step_s: 15             # Temporal offset (t - s) in frames (or dynamic sampling in meters)
+  min_ego_distance: 10.0       # Minimum ego-motion distance (m) for dynamic sampling
+  r_near: 20.0                 # Maximum source radius (m) at t-s for a near/dense point
+  r_far: 25.0                  # Minimum target radius (m) at t for a far/sparse point
+  conf_thresh_high: 0.85       # Minimum confidence at t-s for a transfer source
+  conf_thresh_low: 0.70        # Confidence threshold below which a target at t accepts transfer (even if < r_far)
+  knn_k: 5                     # Number of neighbors searched in P_{t-s -> t}
+  max_nn_dist: 0.30            # Maximum 3D distance (m) to validate a geometric match (filters fast-moving objects)
+  fusion_alpha: 0.80           # Weight assigned to the transferred probability at t-s relative to t
+  handle_dynamic_icp: false    # Unsupported legacy option: the old code only translated cluster centroids
+  tau_pseudo: 0.60             # Minimum confidence threshold for a valid pseudo-label
+
+pipeline:
+  source_model: '../pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt'

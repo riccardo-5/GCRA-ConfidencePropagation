@@ -18,7 +18,7 @@ def main():
     if not audit["all_six_runs_match_current_cache"] or sha(weights)!=audit["observed_converted_sha256"]:
         raise ValueError("Checkpoint verification failed")
     # Phase C consumes audited cached inputs directly; no 08 staging or remote fetch.
-    os.environ.update(GCRA_SEQ10="0",GCRA_COMPARE="",GCRA_FUSION08="0",GCRA_ABLATION08="0")
+    os.environ.update(GCRA_SEQ10="0",GCRA_COMPARE="",GCRA_FUSION08="1",GCRA_ABLATION08="0")
     original_run=prep.run
     prep.stage=lambda: print("Phase C: no baseline data staging",flush=True)
     def intercept(*args,**kwargs):

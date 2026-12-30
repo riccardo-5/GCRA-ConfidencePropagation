@@ -18,9 +18,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(1, str(ROOT / "scripts"))
 import fusion08
 from metrics08 import counts, summary
-from generate_pseudo_labels import load_model
+from utils.model_loader import load_model
 from utils.datasets.kitti_paired import SemanticKITTIPairedDataset
-from utils.tta_wrapper import MinkowskiTTAWrapper
+from utils.single_view import SingleViewInference, identity_view_metadata
 
 REGIONS = ("all", "far", "transferred")
 DEVICE = torch.device("cuda")
@@ -99,9 +99,11 @@ def execute_sequence(drive, out, seq, weights):
     poses = np.load(src / f"kiss{seq}.npy", allow_pickle=False)
     if poses.shape != (200,4,4) or not np.isfinite(poses).all():
         raise ValueError("Invalid cached pose array")
-    cfg = yaml.safe_load((ROOT/"configs/adaptation/temporal_tta_synth4d2kitti.yaml").read_text())
-    t, d = cfg["temporal_tta"], cfg["dataset"]
-    if (t != manifest["params"] or sha(weights) != manifest["weights"]
+    cfg = yaml.safe_load((ROOT/"configs/adaptation/temporal_confidence_synth4d2kitti.yaml").read_text())
+    t, d = cfg["temporal_transfer"], cfg["dataset"]
+    archived_params = dict(manifest["params"])
+    archived_params.pop("tta_num_views", None)  # historical unused setting
+    if (t != archived_params or sha(weights) != manifest["weights"]
             or str(torch.__version__) != manifest["torch"] or torch.cuda.get_device_name() != manifest["gpu"]):
         raise ValueError("Checkpoint or hyperparameters differ from archived run")
     if fusion08.protocol["sigma_m"] != manifest["sigma_m"]:
@@ -117,8 +119,8 @@ def execute_sequence(drive, out, seq, weights):
         raise ValueError("Frozen KITTI pairing differs")
     torch.manual_seed(1234); np.random.seed(1234)
     model = load_model(cfg, str(weights), DEVICE, voxel_size=d["voxel_size"])
-    wrapper = MinkowskiTTAWrapper(model=model, voxel_size=d["voxel_size"], num_views=1, device=DEVICE)
-    if json.loads(json.dumps(wrapper.views_config)) != manifest["views"]:
+    wrapper = SingleViewInference(model=model, voxel_size=d["voxel_size"], device=DEVICE)
+    if identity_view_metadata() != manifest["views"]:
         raise ValueError("Inference view differs from archived run")
     lut = np.full(65536,-2)
     for k,v in yaml.safe_load((ROOT/"utils/_resources/semantic-kitti.yaml").read_text())["learning_map"].items():

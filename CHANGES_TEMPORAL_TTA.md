@@ -104,7 +104,7 @@ To eliminate any risk of data leakage or coordinate desynchronization:
 
 ### TASK 3: MinkowskiEngine Test-Time Augmentation Wrapper (`utils/tta_wrapper.py`)
 
-- **New File**: [`utils/tta_wrapper.py`](GCRA/utils/tta_wrapper.py)
+- **New File**: [`utils/tta_wrapper.py` (historical)](GCRA/legacy/tta_wrapper.py)
 
 Class: `MinkowskiTTAWrapper`
 1. **Multi-View Augmentation**: Generates $K$ views combining:

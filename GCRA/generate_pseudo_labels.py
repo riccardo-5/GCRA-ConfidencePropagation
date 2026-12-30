@@ -11,24 +11,15 @@ try:
 except ImportError:
     torch = None
 
-try:
-    import MinkowskiEngine as ME
-except ImportError:
-    ME = None
-
-try:
-    import models
-except ImportError:
-    models = None
-
 from utils.datasets.kitti_paired import SemanticKITTIPairedDataset
-from utils.tta_wrapper import MinkowskiTTAWrapper, clean_checkpoint_state_dict
+from utils.single_view import SingleViewInference
+from utils.model_loader import load_model
 from utils.confidence_transfer import propagate_near_to_far_confidence
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Offline Spatio-Temporal TTA & Confidence Transfer Pseudo-Label Generator")
-    parser.add_argument('--config', type=str, default='configs/adaptation/temporal_tta_synth4d2kitti.yaml',
+    parser = argparse.ArgumentParser(description="Offline single-view fixed-fusion pseudo-label generator (development utility)")
+    parser.add_argument('--config', type=str, default='configs/adaptation/temporal_confidence_synth4d2kitti.yaml',
                         help='Path to YAML configuration file')
     parser.add_argument('--checkpoint', type=str, default=None,
                         help='Path to pretrained teacher model checkpoint (overrides config)')
@@ -36,12 +27,10 @@ def parse_args():
                         help='Path to SemanticKITTI dataset sequences folder')
     parser.add_argument('--sequences', nargs='+', default=['08'],
                         help='List of sequence IDs to process (e.g. 08 or 00 01 08)')
-    parser.add_argument('--output_dir', type=str, default='predictions/temporal_tta',
+    parser.add_argument('--output_dir', type=str, default='predictions/temporal_confidence',
                         help='Directory to save output binary .label files')
     parser.add_argument('--voxel_size', type=float, default=None,
                         help='Voxel quantization size in meters')
-    parser.add_argument('--tta_views', type=int, default=None,
-                        help='Number of TTA views per scan')
     parser.add_argument('--frame_step_s', type=int, default=None,
                         help='Delta s for temporal frame pairing')
     parser.add_argument('--min_ego_dist', type=float, default=None,
@@ -70,50 +59,6 @@ def _resolve_path(path, config_path):
     return str(candidate.resolve())
 
 
-def load_model(config, checkpoint_path, device, voxel_size=0.05):
-    if torch is None:
-        raise RuntimeError("PyTorch is required for pseudo-label generation.")
-    if ME is None or models is None:
-        raise RuntimeError(
-            "MinkowskiEngine and the GCRA models package are required. "
-            "Refusing to generate pseudo-labels with a geometric fallback."
-        )
-    if not checkpoint_path:
-        raise ValueError("A pretrained checkpoint is required (--checkpoint or pipeline.source_model).")
-    if not os.path.isfile(checkpoint_path):
-        raise FileNotFoundError(f"Pretrained checkpoint not found: {checkpoint_path}")
-
-    model_cfg = config.get('model', {})
-    model_name = model_cfg.get('name', 'MinkUNet18')
-    in_channels = model_cfg.get('in_feat_size', 1)
-    out_channels = model_cfg.get('out_classes', 7)
-    if not hasattr(models, model_name):
-        raise ValueError(f"Unknown model '{model_name}' in configuration.")
-    model_cls = getattr(models, model_name)
-    model = model_cls(in_channels=in_channels, out_channels=out_channels)
-
-    print(f"[Generator] Loading weights from {checkpoint_path}")
-    try:
-        ckpt = torch.load(checkpoint_path, map_location='cpu', weights_only=False)
-    except TypeError:
-        ckpt = torch.load(checkpoint_path, map_location='cpu')
-    state = ckpt.get('state_dict', ckpt) if isinstance(ckpt, dict) else ckpt
-    cleaned = clean_checkpoint_state_dict(state, prefer_prefix='teacher.')
-    incompatible = model.load_state_dict(cleaned, strict=False)
-    total = len(model.state_dict())
-    loaded = total - len(incompatible.missing_keys)
-    coverage = loaded / max(total, 1)
-    if coverage < 0.90 or incompatible.unexpected_keys:
-        raise RuntimeError(
-            "Checkpoint/model mismatch: loaded {}/{} parameter tensors ({:.1%}); "
-            "missing={}, unexpected={}. Check architecture and checkpoint branch."
-            .format(loaded, total, coverage,
-                    incompatible.missing_keys[:10], incompatible.unexpected_keys[:10])
-        )
-    model = model.to(device)
-    model.eval()
-    return model
-
 
 def main():
     args = parse_args()
@@ -125,7 +70,7 @@ def main():
     with open(args.config, 'r') as f:
         config = yaml.safe_load(f) or {}
 
-    tta_cfg = config.get('temporal_tta', {})
+    transfer_cfg = config['temporal_transfer']
     pipeline_cfg = config.get('pipeline', {})
 
     dataset_cfg = config.get('dataset', {})
@@ -133,19 +78,17 @@ def main():
     checkpoint = _resolve_path(checkpoint, args.config)
     dataset_path = args.dataset_path if args.dataset_path is not None else dataset_cfg.get('dataset_path', 'data/SemanticKITTI/data/sequences')
     voxel_size = args.voxel_size if args.voxel_size is not None else dataset_cfg.get('voxel_size', 0.05)
-    num_views = args.tta_views if args.tta_views is not None else tta_cfg.get('tta_num_views', 4)
-    frame_step_s = args.frame_step_s if args.frame_step_s is not None else tta_cfg.get('frame_step_s', 15)
-    min_ego_distance = args.min_ego_dist if args.min_ego_dist is not None else tta_cfg.get('min_ego_distance', 10.0)
+    frame_step_s = args.frame_step_s if args.frame_step_s is not None else transfer_cfg.get('frame_step_s', 15)
+    min_ego_distance = args.min_ego_dist if args.min_ego_dist is not None else transfer_cfg.get('min_ego_distance', 10.0)
 
     # 2. Setup Device and Model
     device = torch.device(args.device) if torch else None
     model = load_model(config, checkpoint, device, voxel_size=voxel_size)
 
-    # 3. Setup TTA Wrapper
-    tta_wrapper = MinkowskiTTAWrapper(
+    # 3. Set up single-view inference
+    infer = SingleViewInference(
         model=model,
         voxel_size=voxel_size,
-        num_views=num_views,
         device=device
     )
 
@@ -212,9 +155,9 @@ def main():
                 rel_pose = rel_pose.to(device)
 
             with torch.no_grad() if torch else nullcontext():
-                # 1. TTA on P_{t-s} and P_t
-                probs_tm_s, conf_tm_s = tta_wrapper(coords_tm_s, feats_tm_s)
-                probs_t, conf_t = tta_wrapper(coords_t, feats_t)
+                # 1. Single-view inference on P_{t-s} and P_t
+                probs_tm_s, conf_tm_s = infer(coords_tm_s, feats_tm_s)
+                probs_t, conf_t = infer(coords_t, feats_t)
 
                 # 2. Spatio-temporal near-to-far confidence transfer
                 if sample.get('temporal_pair_valid', False):
@@ -224,26 +167,26 @@ def main():
                         coords_t=coords_t,
                         probs_t=probs_t,
                         T_t_from_tm_s=rel_pose,
-                        r_near=tta_cfg.get('r_near', 20.0),
-                        r_far=tta_cfg.get('r_far', 25.0),
-                        conf_thresh_high=tta_cfg.get('conf_thresh_high', 0.85),
-                        conf_thresh_low=tta_cfg.get('conf_thresh_low', 0.70),
-                        knn_k=tta_cfg.get('knn_k', 5),
-                        max_nn_dist=tta_cfg.get('max_nn_dist', 0.30),
-                        fusion_alpha=tta_cfg.get('fusion_alpha', 0.80),
-                        handle_dynamic_icp=tta_cfg.get('handle_dynamic_icp', False),
-                        tau_pseudo=tta_cfg.get('tau_pseudo', 0.60),
+                        r_near=transfer_cfg.get('r_near', 20.0),
+                        r_far=transfer_cfg.get('r_far', 25.0),
+                        conf_thresh_high=transfer_cfg.get('conf_thresh_high', 0.85),
+                        conf_thresh_low=transfer_cfg.get('conf_thresh_low', 0.70),
+                        knn_k=transfer_cfg.get('knn_k', 5),
+                        max_nn_dist=transfer_cfg.get('max_nn_dist', 0.30),
+                        fusion_alpha=transfer_cfg.get('fusion_alpha', 0.80),
+                        handle_dynamic_icp=transfer_cfg.get('handle_dynamic_icp', False),
+                        tau_pseudo=transfer_cfg.get('tau_pseudo', 0.60),
                         ignore_label=config.get('dataset', {}).get('ignore_label', -1)
                     )
                 else:
                     conf_t, pred_t = torch.max(probs_t, dim=1) if torch is not None and isinstance(probs_t, torch.Tensor) else (np.max(probs_t, axis=1), np.argmax(probs_t, axis=1))
                     if torch is not None and isinstance(probs_t, torch.Tensor):
                         labels_t = pred_t.clone()
-                        labels_t[conf_t < tta_cfg.get('tau_pseudo', 0.60)] = config.get('dataset', {}).get('ignore_label', -1)
+                        labels_t[conf_t < transfer_cfg.get('tau_pseudo', 0.60)] = config.get('dataset', {}).get('ignore_label', -1)
                         transfer_res = {'pseudo_labels': labels_t, 'confidence': conf_t, 'num_transferred': 0}
                     else:
                         labels_t = pred_t.copy()
-                        labels_t[conf_t < tta_cfg.get('tau_pseudo', 0.60)] = config.get('dataset', {}).get('ignore_label', -1)
+                        labels_t[conf_t < transfer_cfg.get('tau_pseudo', 0.60)] = config.get('dataset', {}).get('ignore_label', -1)
                         transfer_res = {'pseudo_labels': labels_t, 'confidence': conf_t, 'num_transferred': 0}
 
             pseudo_labels = transfer_res['pseudo_labels']

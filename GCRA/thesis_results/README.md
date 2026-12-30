@@ -96,8 +96,8 @@ confidence divided by the sum of transferred and current confidence,
 and Geometry multiplies Ratio by a Gaussian of the closest valid
 matching distance. All three are evaluated on the same transfer mask for
 a given pose backend and pairing. Frame pair selection uses KITTI poses
-even when KISS-ICP transforms the scans. See the frozen
-[configuration](../configs/adaptation/temporal_tta_synth4d2kitti.yaml).
+even when KISS-ICP transforms the scans. See the original frozen
+[configuration](../configs/adaptation/temporal_tta_synth4d2kitti.yaml). The current [single-view configuration](../configs/adaptation/temporal_confidence_synth4d2kitti.yaml) retains these evaluated values and removes view-count and training options. The archived results remain unchanged; see [historical tooling](../legacy/README.md).
 
 Checkpoint provenance: the repository configuration points to
 `../pre_trained_model/source/synth4dkitti/epoch=99-step=12499.ckpt`

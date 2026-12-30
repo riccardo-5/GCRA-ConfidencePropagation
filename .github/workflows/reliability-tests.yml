@@ -24,7 +24,12 @@ jobs:
         run: python -m compileall -q .
       - name: Reliability regression tests
         working-directory: GCRA
-        run: python -m unittest -v test_reliability_fixes
+        run: python -m unittest -v test_reliability_fixes test_single_view
       - name: Existing pipeline sanity tests
         working-directory: GCRA
         run: python test_pipeline_sanity.py
+      - name: Metrics and Phase C regression checks
+        working-directory: GCRA
+        run: |
+          (cd scripts && python -m unittest -v test_metrics08)
+          python thesis_results/phase_c/test_static_names.py
