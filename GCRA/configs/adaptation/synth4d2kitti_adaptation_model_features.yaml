@@ -21,18 +21,18 @@ dataset:
 
 temporal_tta:
   enabled: true
-  frame_step_s: 15             # Delta temporale (t - s) in numero di frame (o dinamico in metri)
-  min_ego_distance: 10.0       # Distanza minima percorsa (in metri) se si usa campionamento dinamico
-  r_near: 20.0                 # Raggio massimo (m) a t-s per considerare un punto "vicino/denso"
-  r_far: 25.0                  # Raggio minimo (m) a t per considerare un punto "lontano/sparso"
-  conf_thresh_high: 0.85       # Soglia di confidenza minima a t-s per essere sorgente di trasferimento
-  conf_thresh_low: 0.70        # Soglia sotto la quale un punto a t accetta il trasferimento (anche se < r_far)
-  knn_k: 5                     # Numero di vicini cercati in P_{t-s -> t}
-  max_nn_dist: 0.30            # Distanza 3D massima (m) per validare il match geometrico (filtra oggetti in rapido movimento)
-  fusion_alpha: 0.80           # Peso assegnato alla probabilità trasferita da t-s rispetto a quella a t
-  tta_num_views: 4             # Numero di viste aumentate per il TTA su ciascuno scan
-  handle_dynamic_icp: false    # Opzionale: abilita allineamento locale dei cluster per veicoli in movimento
-  tau_pseudo: 0.60             # Soglia di confidenza minima per assegnare una pseudo-label valida
+  frame_step_s: 15             # Temporal offset (t - s) in frames (or dynamic sampling in meters)
+  min_ego_distance: 10.0       # Minimum ego-motion distance (m) for dynamic sampling
+  r_near: 20.0                 # Maximum source radius (m) at t-s for a near/dense point
+  r_far: 25.0                  # Minimum target radius (m) at t for a far/sparse point
+  conf_thresh_high: 0.85       # Minimum confidence at t-s for a transfer source
+  conf_thresh_low: 0.70        # Confidence threshold below which a target at t accepts transfer (even if < r_far)
+  knn_k: 5                     # Number of neighbors searched in P_{t-s -> t}
+  max_nn_dist: 0.30            # Maximum 3D distance (m) to validate a geometric match (filters fast-moving objects)
+  fusion_alpha: 0.80           # Weight assigned to the transferred probability at t-s relative to t
+  tta_num_views: 4             # Number of augmented TTA views per scan
+  handle_dynamic_icp: false    # Unsupported legacy option: the old code only translated cluster centroids
+  tau_pseudo: 0.60             # Minimum confidence threshold for a valid pseudo-label
 
 pipeline:
   epochs: 1

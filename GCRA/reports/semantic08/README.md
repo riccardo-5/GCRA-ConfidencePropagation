@@ -1,27 +1,27 @@
-# Confronto delle pose su 08
+# Pose comparison on 08
 
-## Misura CPU conclusa
+## Completed CPU measurement
 
-Su 23.358.158 punti validi complessivi, i 185 target accoppiati contengono 2.883.990 punti validi oltre 25 m. Per ciascuno si cerca il vicino più prossimo nella sorgente entro 20 m dal sensore al tempo sorgente. Si considera valido un vicino a distanza inferiore a 30 cm con etichetta valida. Accordo nelle sette classi GCRA. Punti aggregati prima del rapporto.
+Of 23,358,158 total valid points, the 185 paired targets contain 2,883,990 valid points beyond 25 m. For each, the nearest source neighbor within 20 m of the sensor at source time is sought. A neighbor less than 30 cm away with a valid label is considered valid. Agreement uses the seven GCRA classes. Points are aggregated before calculating ratios.
 
-| Posa | Vicini validi | Frazione target | Accordo nativo | Accordo sui 63.920 comuni |
+| Pose | Valid neighbors | Target fraction | Native agreement | Agreement on 63,920 common points |
 |---|---:|---:|---:|---:|
-| KITTI | 74.148 | 2,571% | 93,405% | 93,917% |
-| KISS-ICP | 232.328 | 8,056% | 97,098% | 97,936% |
-| SuMa | 224.985 | 7,801% | 98,083% | 98,786% |
+| KITTI | 74,148 | 2.571% | 93.405% | 93.917% |
+| KISS-ICP | 232,328 | 8.056% | 97.098% | 97.936% |
+| SuMa | 224,985 | 7.801% | 98.083% | 98.786% |
 
-Etichette ufficiali da entrambi i lati. Assenti modello, filtro di confidenza, voto dei 5 vicini e fusione. Il primo audit geometrico usava una media delle frazioni per coppia prima del filtro semantico. Solo 1.534 punti comuni provengono dai target 15–99. SuMa è la traiettoria di annotazione e può beneficiare di tale dipendenza. Le coppie sono correlate. Nessuna conclusione sulla mIoU.
+Official labels on both sides. No model, confidence filtering, five-neighbor voting or fusion. The first geometric audit averaged per-pair fractions before semantic filtering. Only 1,534 common points come from targets 15–99. SuMa is the annotation trajectory and may benefit from this dependence. Pairs are correlated. No mIoU conclusion.
 
-Riproduzione in GCRA con NumPy, SciPy e PyYAML, indicando la sequenza, lo ZIP ufficiale delle label e una cartella nuova.
+Reproduce in GCRA with NumPy, SciPy and PyYAML, specifying the sequence, official label ZIP and a new folder.
 
 ```bash
 python scripts/semantic08.py "$ROOT" reports/kiss08 "$LABEL_ZIP" utils/_resources/semantic-kitti.yaml "$OUT"
 ```
 
-## Protocollo GPU da eseguire
+## Historical GPU protocol
 
-In Colab T4 eseguire con %run scripts/run_colab_t4.py dal checkout desiderato. Richiede il proprio archivio gcra-base.tar.gz e checkpoint originale fidati in MyDrive/GCRA. La build usa gcc-11, CUDA 11.7.1 da redistrib_11.7.1.json NVIDIA, MinkowskiEngine 0.5.4 compilato a O1 per sm75. Wheel e pesi convertiti vengono conservati in gpu_cache_v1. Log, manifest, conteggi per frame e results.json in gpu_runs per commit. Rieseguire lo stesso checkout per riprendere. La ripresa riusa i conteggi già scritti, può ricalcolare inferenze precedenti e non garantisce identità bit a bit GPU. L'esecuzione riguarda un solo commit. Nessun aggiornamento automatico a codice successivo.
+In T4 Colab run %run scripts/run_colab_t4.py from the desired checkout. Requires a trusted gcra-base.tar.gz archive and original checkpoint in MyDrive/GCRA. The build uses gcc-11, CUDA 11.7.1 from NVIDIA redistrib_11.7.1.json, and MinkowskiEngine 0.5.4 compiled at O1 for sm75. Wheel and converted weights are cached in gpu_cache_v1. Logs, manifest, per-frame counts and results.json are stored in gpu_runs by commit. Rerun the same checkout to resume. Resuming reuses written counts, may recompute previous inference and does not guarantee bitwise GPU identity. Each run concerns one commit; no automatic upgrade to later code.
 
-L'accesso facoltativo del notebook al segreto Colab GCRA_PR_TOKEN abilita la pubblicazione sulla PR pubblica #1 di sole metriche aggregate al completamento. Usare un token limitato alla repository con permesso di scrittura Issues. Senza segreto i risultati restano su Drive.
+Optional notebook access to the Colab GCRA_PR_TOKEN secret enabled publication of aggregate metrics only to public PR #1 upon completion. Use a repository-scoped token with appropriate pull-request comment write access. Without the secret, results remain on Drive. PR #1 is historical; existing reports are archived in [thesis results](../../thesis_results/README.md), so do not republish unless explicitly required.
 
-Confronto a modello fisso tra source, TTA, propagation e GCRA per ciascuna posa, usando lo stesso campionamento KITTI verificato contro il loader. Viste singole e alpha KITTI 0,2/0,4/0,6 con interpolazione lineare della fusione fissa 0,8. La mIoU include tutte le predizioni valide prima di applicare la soglia alle pseudo-label. ECE su 15 intervalli. transferred indica la maschera nativa, before la previsione senza trasferimento sulla medesima maschera, common_pose l'intersezione delle tre pose a TTA fissata, common l'intersezione anche tra condizioni TTA. Controllare prima la replica di source, TTA e KITTI rispetto al commit ed7bf8c. Non scegliere iperparametri finali su questa porzione.
+Fixed-model comparison of source, TTA, propagation and GCRA for each pose, using the same KITTI sampling verified against the loader. Single views and KITTI alpha 0.2/0.4/0.6 with linear interpolation of fixed 0.8 fusion. mIoU includes all valid predictions before pseudo-label thresholding. ECE uses 15 bins. transferred denotes the native mask, before the untransferred prediction on the same mask, common_pose the intersection of all three poses with fixed TTA, common the intersection across TTA conditions as well. The original protocol called for checking replication of source, TTA and KITTI against commit ed7bf8c before selecting final hyperparameters on other data. See [final results](../../thesis_results/thesis/results_discussion.md) for the frozen protocol.
